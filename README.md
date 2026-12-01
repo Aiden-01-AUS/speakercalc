@@ -9,6 +9,23 @@ This repository is a starting point, not a finished app. It runs, it has
 tests, and it has almost no features. Building the features is your job,
 with an AI assistant doing most of the typing.
 
+## The problem it solves
+
+At a big event the main speakers sit at the front, beside the stage. The
+people at the back are a long way from them, so it is too quiet there. The
+fix is to add more speakers part way down the room, called **delay
+speakers**.
+
+That creates a new problem. Sound is slow, about 3 milliseconds per metre.
+Someone at the back hears the speaker beside them first and the stage
+speakers a moment later, which sounds like an echo. So the signal to each
+delay speaker is held back by just the right amount. Working out that
+amount, and how loud everything will be, is what this app does.
+
+The audio crews who set up conferences, concerts and festivals do these
+sums on every job. This app does them for you and shows the working, so
+someone can check it.
+
 ## The real exercise
 
 Anyone can ask an AI to "build a speaker calculator" and get something that
@@ -27,6 +44,12 @@ npm run dev      # open the address it prints
 npm test         # run the tests
 npm run check    # type check, lint and tests together
 ```
+
+If you use `nvm`, run `nvm use` in this folder to pick the right Node
+version. The version is in `.nvmrc`.
+
+When `npm run dev` is running, the page reloads every time you save a file.
+Press `Ctrl+C` in the terminal to stop it.
 
 ## Order of work
 
@@ -50,6 +73,59 @@ npm run check    # type check, lint and tests together
   just as happily as one that checks the right thing.
 - If you cannot explain what a piece of code does, ask the AI to explain
   it before you move on.
+
+## Working with Claude Code
+
+Start it from this folder by typing `claude` in the terminal. It reads
+`CLAUDE.md` at the start of every session, which is why that file matters
+so much.
+
+Some habits that help:
+
+- **Ask for a plan.** "Plan milestone 1. Don't write any code yet." Read
+  the plan. Say what you want changed.
+- **Ask small.** One feature at a time is easier to check than five.
+- **Ask why.** "Explain this function line by line" or "Why did you pick
+  that formula?" are good questions, not slow ones.
+- **Check the numbers yourself.** Put a case from your paper working into
+  the app and see if it agrees. If it doesn't, find out which one is wrong
+  before you fix anything.
+- **Commit when it works.** If the next change goes badly, you can go back.
+- **Start fresh when it gets muddled.** A long conversation can drift.
+  Type `/clear` and start again; `CLAUDE.md` carries what matters.
+
+## Saving your work with git
+
+git keeps a history of your project. Each saved point is a **commit**.
+
+```bash
+git status                 # what has changed
+git diff                   # the changes themselves
+git add .                  # mark everything to be saved
+git commit -m "Add the delay time function"
+```
+
+Write the message as what the commit does, starting with a verb: "Add",
+"Fix", "Change". You can also ask Claude Code to commit for you, but read
+the message it writes.
+
+## Words you will meet
+
+| Word | Meaning |
+| --- | --- |
+| dB (decibel) | A way of comparing levels. +3 dB is double the power. |
+| SPL | Sound pressure level: how loud it is at a point, in dB. |
+| Sensitivity | How loud a speaker is 1 m away when given 1 watt. |
+| Main speakers | The speakers at the front, beside the stage. |
+| Delay speaker | A speaker further down the room whose signal is held back. |
+| Delay time | How long a delay speaker's signal is held back, in ms. |
+| Precedence (Haas) effect | We hear sound as coming from where it reached us first. |
+| Headroom | Spare level kept in reserve for loud peaks in music or speech. |
+| ms | Millisecond, one thousandth of a second. |
+| Pure function | A function whose answer depends only on its inputs. Easy to test. |
+| Test | A small program that checks another piece of code gives the right answer. |
+
+`docs/acoustics.md` explains the sound side properly.
 
 ## Icons
 
@@ -85,7 +161,25 @@ It is a starting point for your own design, not a specification.
 | `CLAUDE.md` | Instructions the AI reads every session. You write this. |
 | `docs/acoustics.md` | The formulas, a worked example and exercises. |
 | `docs/milestones.md` | The build order and what "done" means for each step. |
-| `src/acoustics/` | The maths. Pure functions with tests, no screen code. |
-| `src/acoustics/hand-calculations.json` | The test data. You own it; the AI does not edit it. |
 | `docs/screen-sketch.md` | One possible layout for the main screen. |
+| `src/App.tsx` | The app's main screen. Screen code starts here. |
+| `src/acoustics/` | The maths. Pure functions with tests, no screen code. |
+| `src/acoustics/geometry.ts` | A finished example to copy the style of. |
+| `src/acoustics/hand-calculations.json` | The test data. You own it; the AI does not edit it. |
 | `data/speakers.example.json` | Made-up speaker data to get started with. |
+
+## When something goes wrong
+
+- **`npm` or `node` is not found.** Node is not installed, or the terminal
+  was open before you installed it. Close the terminal and open a new one.
+- **Errors after pulling new changes.** Run `npm install` again.
+- **The page is blank.** Open the browser's developer tools (F12) and look
+  at the Console tab. Copy the red error into Claude Code.
+- **A test fails.** Read the message: it says what was expected and what
+  came back. Decide whether the code or your paper working is wrong before
+  changing anything.
+- **`npm run check` fails on the type check.** TypeScript has found a
+  mismatch, such as a number where text was expected. The first error is
+  usually the one to fix.
+- **You are stuck.** Ask Claude Code to explain the error in plain words,
+  then ask your supervisor.
