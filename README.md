@@ -36,10 +36,15 @@ how you will check the answers.
 
 ## Getting started
 
-You need Node 22 or newer, git, and Claude Code.
+You need Node 22 or newer, git, Claude Code and a GitHub account.
+
+First, **fork** this repository: open
+https://github.com/andrewyager/speakercalc and press **Fork**. That makes
+your own copy on GitHub, which you can push your work to. Then copy your
+fork's address from its green **Code** button and clone it:
 
 ```bash
-git clone https://github.com/andrewyager/speakercalc.git
+git clone https://github.com/YOUR-USERNAME/speakercalc.git
 cd speakercalc
 npm install
 npm run dev      # open the address it prints
@@ -105,7 +110,11 @@ git status                 # what has changed
 git diff                   # the changes themselves
 git add .                  # mark everything to be saved
 git commit -m "Add the delay time function"
+git push                   # copy your commits up to your fork on GitHub
 ```
+
+A commit is saved on your computer. `git push` copies it to your fork, so
+it is backed up and others can see it. Push at the end of each milestone.
 
 Write the message as what the commit does, starting with a verb: "Add",
 "Fix", "Change". You can also ask Claude Code to commit for you, but read
