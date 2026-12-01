@@ -5,8 +5,15 @@
     "Fill in each null from your paper working for docs/acoustics.md. Round dB and ms to one decimal place.",
     "If the AI suggests a new case, work it out on paper first. Add it here only when your answer and its answer agree."
   ],
-  "tolerance": { "db": 0.1, "ms": 0.1, "metresPerSecond": 0.1 },
+  "tolerance": { "db": 0.1, "ms": 0.1, "metresPerSecond": 0.1, "w": 1 },
   "cases": [
+    {
+      "id": "speed-of-sound-20c",
+      "what": "Speed of sound at 20 degrees, using the method chosen in CLAUDE.md",
+      "inputs": { "temperatureC": 20 },
+      "expected": { "metresPerSecond": null },
+      "checkedBy": null
+    },
     {
       "id": "worked-example",
       "what": "Level at a distance from one speaker",
@@ -54,6 +61,13 @@
       "what": "Delay time at 35 degrees",
       "inputs": { "mainDistanceM": 20, "delayDistanceM": 5, "temperatureC": 35, "offsetMs": 15 },
       "expected": { "delayMs": null },
+      "checkedBy": null
+    },
+    {
+      "id": "exercise-6",
+      "what": "Power to sound twice as loud, starting from 100 W (decide 9 or 10 dB in CLAUDE.md)",
+      "inputs": { "startPowerW": 100 },
+      "expected": { "increaseDb": null, "powerW": null },
       "checkedBy": null
     },
     {

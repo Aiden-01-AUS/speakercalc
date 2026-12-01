@@ -39,6 +39,8 @@ how you will check the answers.
 You need Node 22 or newer, git, and Claude Code.
 
 ```bash
+git clone https://github.com/andrewyager/speakercalc.git
+cd speakercalc
 npm install
 npm run dev      # open the address it prints
 npm test         # run the tests

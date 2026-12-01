@@ -52,5 +52,6 @@ describe('delay time', () => {
 })
 
 describe('amplifier power for a target SPL', () => {
+  it.todo('matches exercise 6')
   it.todo('needs ten times the power for 10 dB more')
 })
