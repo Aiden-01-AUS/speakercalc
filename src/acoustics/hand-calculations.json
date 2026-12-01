@@ -1,0 +1,67 @@
+{
+  "readme": [
+    "This file is the test data. People own it. The AI may read it but must not change it.",
+    "Every expected number here was worked out by hand, or checked by hand, by the person named in checkedBy.",
+    "Fill in each null from your paper working for docs/acoustics.md. Round dB and ms to one decimal place.",
+    "If the AI suggests a new case, work it out on paper first. Add it here only when your answer and its answer agree."
+  ],
+  "tolerance": { "db": 0.1, "ms": 0.1, "metresPerSecond": 0.1 },
+  "cases": [
+    {
+      "id": "worked-example",
+      "what": "Level at a distance from one speaker",
+      "inputs": { "sensitivityDb": 96, "powerW": 50, "distanceM": 4 },
+      "expected": { "splDb": 100.9 },
+      "checkedBy": "docs/acoustics.md"
+    },
+    {
+      "id": "exercise-1",
+      "what": "Level at a distance from one speaker",
+      "inputs": { "sensitivityDb": 97, "powerW": 100, "distanceM": 8 },
+      "expected": { "splDb": null },
+      "checkedBy": null
+    },
+    {
+      "id": "exercise-2",
+      "what": "Level at double the distance of exercise 1",
+      "inputs": { "sensitivityDb": 97, "powerW": 100, "distanceM": 16 },
+      "expected": { "splDb": null },
+      "checkedBy": null
+    },
+    {
+      "id": "exercise-3a",
+      "what": "Two equal levels combined",
+      "inputs": { "levelsDb": [95, 95] },
+      "expected": { "totalDb": null },
+      "checkedBy": null
+    },
+    {
+      "id": "exercise-3b",
+      "what": "A level combined with one 10 dB quieter",
+      "inputs": { "levelsDb": [95, 85] },
+      "expected": { "totalDb": null },
+      "checkedBy": null
+    },
+    {
+      "id": "exercise-4",
+      "what": "Delay time at 20 degrees",
+      "inputs": { "mainDistanceM": 20, "delayDistanceM": 5, "temperatureC": 20, "offsetMs": 15 },
+      "expected": { "delayMs": null },
+      "checkedBy": null
+    },
+    {
+      "id": "exercise-5",
+      "what": "Delay time at 35 degrees",
+      "inputs": { "mainDistanceM": 20, "delayDistanceM": 5, "temperatureC": 35, "offsetMs": 15 },
+      "expected": { "delayMs": null },
+      "checkedBy": null
+    },
+    {
+      "id": "exercise-7",
+      "what": "Level at 1 m at full continuous power (EX-12)",
+      "inputs": { "sensitivityDb": 97, "powerW": 300, "distanceM": 1 },
+      "expected": { "splDb": null },
+      "checkedBy": null
+    }
+  ]
+}

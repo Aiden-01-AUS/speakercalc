@@ -1,0 +1,41 @@
+{
+  "note": "These speakers are made up. Replace them with real figures from manufacturer spec sheets, and decide whether this is the format you want before you build the importer.",
+  "speakers": [
+    {
+      "id": "example-12-two-way",
+      "manufacturer": "Example Audio",
+      "model": "EX-12",
+      "description": "12 inch two-way main speaker",
+      "sensitivityDb": 97,
+      "powerContinuousW": 300,
+      "maxSplDb": 122,
+      "impedanceOhms": 8,
+      "coverageHorizontalDeg": 90,
+      "coverageVerticalDeg": 60
+    },
+    {
+      "id": "example-15-two-way",
+      "manufacturer": "Example Audio",
+      "model": "EX-15",
+      "description": "15 inch two-way main speaker",
+      "sensitivityDb": 99,
+      "powerContinuousW": 500,
+      "maxSplDb": 126,
+      "impedanceOhms": 8,
+      "coverageHorizontalDeg": 75,
+      "coverageVerticalDeg": 50
+    },
+    {
+      "id": "example-column-fill",
+      "manufacturer": "Example Audio",
+      "model": "EX-C4",
+      "description": "Small column speaker for delay and fill positions",
+      "sensitivityDb": 90,
+      "powerContinuousW": 60,
+      "maxSplDb": 108,
+      "impedanceOhms": 16,
+      "coverageHorizontalDeg": 120,
+      "coverageVerticalDeg": 30
+    }
+  ]
+}
