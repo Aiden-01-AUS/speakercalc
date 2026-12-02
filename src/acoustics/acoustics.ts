@@ -143,3 +143,36 @@ export function powerForLevelIncreaseW(startPowerW: number, increaseDb: number):
 export function dbToAmplitude(levelDb: number): number {
   return 10 ** (levelDb / 20)
 }
+
+/**
+ * Level lost at the edge of a speaker's coverage angle, in dB. Makers quote
+ * the coverage angle as the angle between the two points 6 dB down.
+ */
+export const COVERAGE_EDGE_DB = -6
+
+/** The most a speaker can lose off axis, in dB: real speakers still leak sound behind them. */
+export const OFF_AXIS_FLOOR_DB = -20
+
+export interface OffAxisInputs {
+  /** How far the listener is to the side of where the speaker points, seen from above, in degrees (0 to 180). */
+  horizontalOffDeg: number
+  /** How far the listener is above or below where the speaker points, in degrees. */
+  verticalOffDeg: number
+  /** The speaker's horizontal coverage angle (edge to edge), in degrees. */
+  coverageHorizontalDeg: number
+  /** The speaker's vertical coverage angle (edge to edge), in degrees. */
+  coverageVerticalDeg: number
+}
+
+/**
+ * Off-axis loss in dB, added to the level from splAtDistanceDb:
+ * −6 × [ (θh ÷ (H/2))² + (θv ÷ (V/2))² ], never below OFF_AXIS_FLOOR_DB.
+ *
+ * 0 dB straight ahead, exactly −6 dB at the edge of the coverage angle
+ * (the spec-sheet definition), and steeper beyond it.
+ */
+export function offAxisLossDb({ horizontalOffDeg, verticalOffDeg, coverageHorizontalDeg, coverageVerticalDeg }: OffAxisInputs): number {
+  const h = horizontalOffDeg / (coverageHorizontalDeg / 2)
+  const v = verticalOffDeg / (coverageVerticalDeg / 2)
+  return Math.max(COVERAGE_EDGE_DB * (h * h + v * v), OFF_AXIS_FLOOR_DB)
+}

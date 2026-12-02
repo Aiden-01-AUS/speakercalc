@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clampToRoom, distance, distance3d } from './geometry'
+import { bearingDeg, clampToRoom, distance, distance3d, offAxisAngles, wrapDeg } from './geometry'
 
 describe('distance', () => {
   it('is 5 m across a 3 m by 4 m right triangle', () => {
@@ -52,5 +52,43 @@ describe('distance3d', () => {
 
   it('works out the plan example: 8 m across the floor, 3.0 m speaker, 1.2 m ear', () => {
     expect(distance3d({ x: 0, y: 0 }, 3, { x: 0, y: 8 }, 1.2)).toBeCloseTo(Math.sqrt(64 + 1.8 ** 2), 9)
+  })
+})
+
+describe('aim angles', () => {
+  const speaker = { x: 10, y: 10 }
+  const level = { aimDeg: 0, tiltDeg: 0 }
+
+  it('measures direction like a compass: 0° along +y, 90° along +x, 180° behind', () => {
+    expect(bearingDeg(speaker, { x: 10, y: 20 })).toBeCloseTo(0, 9)
+    expect(bearingDeg(speaker, { x: 20, y: 10 })).toBeCloseTo(90, 9)
+    expect(bearingDeg(speaker, { x: 0, y: 10 })).toBeCloseTo(-90, 9)
+    expect(Math.abs(bearingDeg(speaker, { x: 10, y: 0 }))).toBeCloseTo(180, 9)
+  })
+
+  it('wraps angles into −180 to 180', () => {
+    expect(wrapDeg(190)).toBeCloseTo(-170, 9)
+    expect(wrapDeg(-190)).toBeCloseTo(170, 9)
+    expect(wrapDeg(-180)).toBe(180)
+    expect(wrapDeg(720)).toBeCloseTo(0, 9)
+  })
+
+  it('is 0° off axis straight ahead, 90° to the side and 180° behind', () => {
+    const off = (p: { x: number; y: number }, aim = level) => offAxisAngles(speaker, 1.2, aim, p, 1.2).horizontalOffDeg
+    expect(off({ x: 10, y: 30 })).toBeCloseTo(0, 9)
+    expect(off({ x: 25, y: 10 })).toBeCloseTo(90, 9)
+    expect(off({ x: 10, y: 0 })).toBeCloseTo(180, 9)
+    // Turning the speaker to face the point brings it back on axis, whichever way round.
+    expect(off({ x: 25, y: 10 }, { aimDeg: 90, tiltDeg: 0 })).toBeCloseTo(0, 9)
+    expect(off({ x: 0, y: 10 }, { aimDeg: 270, tiltDeg: 0 })).toBeCloseTo(0, 9)
+  })
+
+  it('measures up and down from the tilt, using the drop over the floor distance', () => {
+    // Ears 1 m below the speaker, 1 m away across the floor: 45° down.
+    const down = offAxisAngles(speaker, 2.2, level, { x: 10, y: 11 }, 1.2)
+    expect(down.elevationDeg).toBeCloseTo(-45, 9)
+    expect(down.verticalOffDeg).toBeCloseTo(45, 9)
+    // Tilted 45° down, the speaker points straight at those ears.
+    expect(offAxisAngles(speaker, 2.2, { aimDeg: 0, tiltDeg: -45 }, { x: 10, y: 11 }, 1.2).verticalOffDeg).toBeCloseTo(0, 9)
   })
 })

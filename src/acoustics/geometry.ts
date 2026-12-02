@@ -44,3 +44,37 @@ export function clampToRoom(point: Point, room: RoomSize): Point {
 export function distance3d(a: Point, aHeightM: number, b: Point, bHeightM: number): number {
   return Math.hypot(b.x - a.x, b.y - a.y, bHeightM - aHeightM)
 }
+
+/** Angle in degrees, brought into the range −180 to 180. */
+export function wrapDeg(angleDeg: number): number {
+  const a = ((((angleDeg + 180) % 360) + 360) % 360) - 180
+  return a === -180 ? 180 : a
+}
+
+/**
+ * Compass-style direction from a to b across the floor plan, in degrees:
+ * 0° points along +y (up the plan), 90° along +x. Range −180 to 180.
+ * 0° if the points are in the same place.
+ */
+export function bearingDeg(a: Point, b: Point): number {
+  return (Math.atan2(b.x - a.x, b.y - a.y) * 180) / Math.PI
+}
+
+export interface Aim {
+  /** Direction the speaker points across the floor plan, in degrees (0° = +y, 90° = +x). */
+  aimDeg: number
+  /** How far the speaker points up (positive) or down (negative) from level, in degrees. */
+  tiltDeg: number
+}
+
+/**
+ * How far off a speaker's aim a point is, in degrees: across (seen from
+ * above, 0 to 180) and up or down (0 and up), as used by offAxisLossDb.
+ * Heights are metres above the floor.
+ */
+export function offAxisAngles(speaker: Point, speakerHeightM: number, aim: Aim, point: Point, pointHeightM: number) {
+  const floorM = distance(speaker, point)
+  const horizontalOffDeg = floorM === 0 ? 0 : Math.abs(wrapDeg(bearingDeg(speaker, point) - aim.aimDeg))
+  const elevationDeg = (Math.atan2(pointHeightM - speakerHeightM, floorM) * 180) / Math.PI
+  return { horizontalOffDeg, verticalOffDeg: Math.abs(elevationDeg - aim.tiltDeg), elevationDeg }
+}

@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import handCalculations from './hand-calculations.json'
+import { distance3d, offAxisAngles } from './geometry'
 import {
+  COVERAGE_EDGE_DB,
+  OFF_AXIS_FLOOR_DB,
   TWICE_AS_LOUD_DB,
   amplifierPowerW,
   arrivalGapMs,
   combineLevelsDb,
   dbToAmplitude,
   delayTime,
+  offAxisLossDb,
   distanceLossDb,
   powerGainDb,
   powerForLevelIncreaseW,
@@ -235,5 +239,56 @@ describe('dB to amplitude (for audio gain)', () => {
 
   it('squares to the power ratio (amplitude² = power)', () => {
     expectWithin(dbToAmplitude(10) ** 2, 10, 1e-9)
+  })
+})
+
+describe('off-axis loss (coverage angles)', () => {
+  const coverage = { coverageHorizontalDeg: 90, coverageVerticalDeg: 60 }
+
+  it('loses nothing straight ahead', () => {
+    expect(offAxisLossDb({ horizontalOffDeg: 0, verticalOffDeg: 0, ...coverage })).toBeCloseTo(0, 9)
+  })
+
+  it('is down by the coverage-edge amount exactly at the edge of each coverage angle', () => {
+    expect(offAxisLossDb({ horizontalOffDeg: 45, verticalOffDeg: 0, ...coverage })).toBeCloseTo(COVERAGE_EDGE_DB, 9)
+    expect(offAxisLossDb({ horizontalOffDeg: 0, verticalOffDeg: 30, ...coverage })).toBeCloseTo(COVERAGE_EDGE_DB, 9)
+  })
+
+  it('adds the across and up-down parts, and never goes below the floor', () => {
+    const across = offAxisLossDb({ horizontalOffDeg: 20, verticalOffDeg: 0, ...coverage })
+    const down = offAxisLossDb({ horizontalOffDeg: 0, verticalOffDeg: 10, ...coverage })
+    expect(offAxisLossDb({ horizontalOffDeg: 20, verticalOffDeg: 10, ...coverage })).toBeCloseTo(across + down, 9)
+    expect(offAxisLossDb({ horizontalOffDeg: 180, verticalOffDeg: 0, ...coverage })).toBe(OFF_AXIS_FLOOR_DB)
+  })
+
+  it('falls off more slowly for a wider speaker', () => {
+    const narrow = offAxisLossDb({ horizontalOffDeg: 30, verticalOffDeg: 0, ...coverage })
+    const wide = offAxisLossDb({ horizontalOffDeg: 30, verticalOffDeg: 0, coverageHorizontalDeg: 120, coverageVerticalDeg: 60 })
+    expect(wide).toBeGreaterThan(narrow)
+  })
+
+  // These wait for the hand-worked cases in hand-calculations.json.
+  const example = data.cases.find((c) => c.id === 'off-axis-example')
+  it.skipIf(!example)('matches the hand calculation off to one side and below (off-axis-example)', () => {
+    const i = example!.inputs as Record<string, number>
+    const toPoint = { x: i.listenerX - i.speakerX, y: i.listenerY - i.speakerY }
+    const angles = offAxisAngles({ x: 0, y: 0 }, i.speakerHeightM, { aimDeg: i.aimDeg, tiltDeg: i.tiltDeg }, toPoint, i.earHeightM)
+    const lossDb = offAxisLossDb({ ...angles, coverageHorizontalDeg: i.coverageHorizontalDeg, coverageVerticalDeg: i.coverageVerticalDeg })
+    expect(Math.abs(lossDb - (example!.expected.offAxisDb as number))).toBeLessThanOrEqual(tol.db)
+    const distanceM = distance3d({ x: 0, y: 0 }, i.speakerHeightM, toPoint, i.earHeightM)
+    const splDb = (splAtDistanceDb(i.sensitivityDb, i.powerW, distanceM) as number) + lossDb
+    expect(Math.abs(splDb - (example!.expected.splDb as number))).toBeLessThanOrEqual(tol.db)
+  })
+
+  const edge = data.cases.find((c) => c.id === 'off-axis-edge')
+  it.skipIf(!edge)('matches the hand calculation at the edge of the coverage angle (off-axis-edge)', () => {
+    const i = edge!.inputs as Record<string, number>
+    const lossDb = offAxisLossDb({
+      horizontalOffDeg: i.horizontalOffDeg,
+      verticalOffDeg: i.verticalOffDeg,
+      coverageHorizontalDeg: i.coverageHorizontalDeg,
+      coverageVerticalDeg: i.coverageVerticalDeg,
+    })
+    expect(Math.abs(lossDb - (edge!.expected.offAxisDb as number))).toBeLessThanOrEqual(tol.db)
   })
 })
