@@ -3,7 +3,7 @@ import { speedOfSound, wavefrontRadiusM } from '../acoustics/acoustics'
 import { distance3d } from '../acoustics/geometry'
 import { bestDelays } from './bestDelay'
 import { DEFAULT_EAR_HEIGHT_M, initialPlanState, placeStage, type PlacedSpeaker, type PlanState, type SpeakerRole } from './room'
-import { ringStarts, soundEndMs, soundRings } from './soundRings'
+import { loopPulseTimeMs, PULSE_INTERVAL_MS, ringStarts, soundEndMs, soundRings, type SoundRing } from './soundRings'
 
 /** These tests are laid out for a 20 m × 40 m room and an 8 m × 6 m stage in the middle, whatever the app's defaults are. */
 const testRoom = { widthM: 20, lengthM: 40 }
@@ -65,5 +65,75 @@ describe('sound travelling out', () => {
     // The delay starts late enough that its ring, reaching a front corner, is the last to finish.
     expect(endMs).toBeCloseTo(best.delays[0].delayMs + (farCornerM / speedOfSound(mainAndDelay.temperatureC)) * 1000, 9)
     expect(soundEndMs(plan([]), bestDelays(plan([])))).toBe(0)
+  })
+})
+
+describe('repeating pulses', () => {
+  const best = bestDelays(mainAndDelay)
+  const delayStartMs = best.delays[0].delayMs
+  /** Each speaker's ring radii, in a fixed order, so two moments can be compared. */
+  const picture = (rings: SoundRing[]) =>
+    rings
+      .map((r) => `${r.speaker.id}:${r.radiusM === null ? 'none' : r.radiusM.toFixed(9)}`)
+      .sort()
+      .join(' ')
+
+  it('sends a ring at each start time and every pulse interval after, each as far out as its own time allows', () => {
+    const timeMs = delayStartMs + 2.5 * PULSE_INTERVAL_MS
+    const rings = soundRings(mainAndDelay, best, timeMs, true)
+    // Per speaker: the pulses still in the room run in order up to the newest one sent.
+    for (const id of ['main', 'delay']) {
+      const pulses = rings.filter((r) => r.speaker.id === id).map((r) => r.pulse)
+      const newest = Math.floor((timeMs - rings.find((r) => r.speaker.id === id)!.startMs) / PULSE_INTERVAL_MS)
+      expect(pulses.at(-1)).toBe(newest)
+      pulses.forEach((p, i) => i > 0 && expect(p).toBe(pulses[i - 1] + 1))
+    }
+    for (const ring of rings) {
+      const expected = wavefrontRadiusM({
+        elapsedMs: timeMs - ring.startMs - ring.pulse * PULSE_INTERVAL_MS,
+        temperatureC: mainAndDelay.temperatureC,
+        speakerHeightM: ring.speaker.heightM,
+        earHeightM: DEFAULT_EAR_HEIGHT_M,
+      })
+      expect(ring.radiusM).toBe(expected)
+    }
+  })
+
+  it('keeps each delay ring the same time behind the main ring it lines up with, pulse after pulse', () => {
+    const timeMs = delayStartMs + 3 * PULSE_INTERVAL_MS
+    const rings = soundRings(mainAndDelay, best, timeMs, true)
+    const startOf = (r: SoundRing) => r.startMs + r.pulse * PULSE_INTERVAL_MS
+    const mains = rings.filter((r) => r.speaker.id === 'main').map(startOf)
+    const delays = rings.filter((r) => r.speaker.id === 'delay').map(startOf)
+    for (const d of delays) expect(mains.some((mn) => Math.abs(d - mn - delayStartMs) < 1e-9)).toBe(true)
+  })
+
+  it('drops rings once they have travelled past the far corner of the room', () => {
+    const endMs = soundEndMs(mainAndDelay, best)
+    const rings = soundRings(mainAndDelay, best, endMs + 10 * PULSE_INTERVAL_MS, true)
+    expect(rings.find((r) => r.pulse === 0)).toBeUndefined()
+    // Never more rings per speaker than fit in the time it takes to cross the room, plus the newest.
+    const perSpeaker = Math.ceil(endMs / PULSE_INTERVAL_MS) + 1
+    expect(rings.filter((r) => r.speaker.id === 'main').length).toBeLessThanOrEqual(perSpeaker)
+  })
+
+  it('shows the same picture one pulse interval later once every first ring has left, so the loop is seamless', () => {
+    const endMs = soundEndMs(mainAndDelay, best)
+    for (const timeMs of [endMs, endMs + 37, endMs + 5 * PULSE_INTERVAL_MS + 12]) {
+      const looped = loopPulseTimeMs(timeMs, endMs)
+      expect(looped).toBeGreaterThanOrEqual(endMs)
+      expect(looped).toBeLessThan(endMs + PULSE_INTERVAL_MS)
+      expect(picture(soundRings(mainAndDelay, best, looped, true))).toBe(picture(soundRings(mainAndDelay, best, timeMs, true)))
+    }
+    // Before that, the clock is left alone.
+    expect(loopPulseTimeMs(endMs / 2, endMs)).toBe(endMs / 2)
+  })
+
+  it('without repeating, is one ring per speaker as before', () => {
+    const rings = soundRings(mainAndDelay, best, delayStartMs + 3 * PULSE_INTERVAL_MS)
+    expect(rings.map((r) => [r.speaker.id, r.pulse])).toEqual([
+      ['main', 0],
+      ['delay', 0],
+    ])
   })
 })

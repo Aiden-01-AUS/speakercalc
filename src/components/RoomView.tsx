@@ -363,7 +363,7 @@ export function RoomView({ state, dispatch, map = null, coverage = null, best = 
           {rings.map((ring) =>
             ring.radiusM === null ? null : (
               <circle
-                key={ring.speaker.id}
+                key={`${ring.speaker.id}-${ring.pulse}`}
                 className={ring.speaker.role}
                 cx={ring.speaker.position.x}
                 cy={svgY(ring.speaker.position.y)}

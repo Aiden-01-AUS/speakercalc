@@ -44,6 +44,7 @@ function App() {
   const [pointer, setPointer] = useState<Point | null>(null)
   // The moment the sound animation shows, in ms after the mains start; null when it is hidden.
   const [soundTimeMs, setSoundTimeMs] = useState<number | null>(null)
+  const [repeatPulses, setRepeatPulses] = useState(true)
 
   // Autosave every change.
   useEffect(() => savePlanLocally(state), [state])
@@ -63,7 +64,7 @@ function App() {
   const pointerLevel = showMap && pointer ? totalLevelAt(state, pointer) : null
   const starts = useMemo(() => ringStarts(state, best), [state, best])
   const soundEnd = useMemo(() => soundEndMs(state, best), [state, best])
-  const rings = soundTimeMs === null ? null : soundRings(state, best, Math.min(soundTimeMs, soundEnd))
+  const rings = soundTimeMs === null ? null : soundRings(state, best, repeatPulses ? soundTimeMs : Math.min(soundTimeMs, soundEnd), repeatPulses)
 
   const selectedSpeaker = speakers.find((s) => s.id === state.selectedId) ?? null
   const selectedListener = state.listeners.find((l) => l.id === state.selectedId) ?? null
@@ -159,7 +160,14 @@ function App() {
             <label className="map-toggle">
               <input type="checkbox" checked={showMap} onChange={(e) => setShowMap(e.target.checked)} /> Show loudness map
             </label>
-            <SoundControls timeMs={soundTimeMs} setTimeMs={setSoundTimeMs} endMs={soundEnd} starts={starts} />
+            <SoundControls
+              timeMs={soundTimeMs}
+              setTimeMs={setSoundTimeMs}
+              endMs={soundEnd}
+              starts={starts}
+              repeat={repeatPulses}
+              setRepeat={setRepeatPulses}
+            />
             <RoomView state={state} dispatch={dispatch} map={map} coverage={coverage} best={best} rings={rings} onPointerAt={setPointer} />
             {map && (
               <MapLegend
