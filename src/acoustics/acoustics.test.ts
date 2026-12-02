@@ -5,6 +5,7 @@ import {
   amplifierPowerW,
   arrivalGapMs,
   combineLevelsDb,
+  dbToAmplitude,
   delayTime,
   distanceLossDb,
   powerGainDb,
@@ -222,5 +223,17 @@ describe('amplifier power for a target SPL', () => {
   it('gives back the target SPL when that power is used (headroom 0)', () => {
     const p = amplifierPowerW({ targetSplDb: 100, sensitivityDb: 97, distanceM: 8, headroomDb: 0 })
     expectWithin(splAtDistanceDb(97, p, 8), 100, 1e-9)
+  })
+})
+
+describe('dB to amplitude (for audio gain)', () => {
+  it('is 1 at 0 dB, about 2 at +6 dB, and 0.1 at -20 dB', () => {
+    expect(dbToAmplitude(0)).toBe(1)
+    expectWithin(dbToAmplitude(6), 2, 0.01)
+    expectWithin(dbToAmplitude(-20), 0.1, 1e-9)
+  })
+
+  it('squares to the power ratio (amplitude² = power)', () => {
+    expectWithin(dbToAmplitude(10) ** 2, 10, 1e-9)
   })
 })

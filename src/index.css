@@ -136,7 +136,7 @@ button.danger {
   .layout {
     grid-template-columns: 18rem minmax(0, 1fr);
   }
-  .layout > .results {
+  .layout > .right {
     grid-column: 2;
   }
 }
@@ -146,14 +146,14 @@ button.danger {
     grid-template-columns: 1fr;
     padding: 0.75rem;
   }
-  .layout > .results {
+  .layout > .right {
     grid-column: auto;
   }
   /* On a phone the room comes first, then results, then the side panels. */
   .layout > .room-card {
     order: -2;
   }
-  .layout > .results {
+  .layout > .right {
     order: -1;
   }
 }
@@ -828,4 +828,62 @@ ol.working li span {
     --map-3: #519ced;
     --map-4: #84b9f3;
   }
+}
+
+/* Right column: results, then the headphone demo */
+.right {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.slider {
+  margin-top: 0.75rem;
+}
+
+.slider label {
+  display: block;
+  font-size: 0.9rem;
+}
+
+.slider output {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.slider input[type='range'] {
+  width: 100%;
+  accent-color: var(--accent);
+}
+
+.slider .hint {
+  margin: 0;
+  font-size: 0.8rem;
+}
+
+.hear-it > button {
+  margin-top: 0.5rem;
+}
+
+.from-plan {
+  margin-top: 0.9rem;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+details.listen-for {
+  margin-top: 0.9rem;
+  font-size: 0.9rem;
+}
+
+details.listen-for summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+
+details.listen-for ul {
+  padding-left: 1.1rem;
 }

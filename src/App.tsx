@@ -5,6 +5,7 @@ import { planReducer } from './model/roomReducer'
 import { levelMap, totalLevelAt } from './model/levelMap'
 import type { Point } from './acoustics/geometry'
 import { MapLegend } from './components/MapLegend'
+import { HearItPanel } from './components/HearItPanel'
 import { speakerWarnings } from './model/warnings'
 import { ListenerPanel } from './components/ListenerPanel'
 import { NumberField } from './components/NumberField'
@@ -150,7 +151,10 @@ function App() {
           </ul>
         </section>
 
-        <ResultsPanel state={state} dispatch={dispatch} />
+        <div className="right">
+          <ResultsPanel state={state} dispatch={dispatch} />
+          <HearItPanel state={state} />
+        </div>
       </main>
       </div>
       <WorkedSheet state={state} map={map} />

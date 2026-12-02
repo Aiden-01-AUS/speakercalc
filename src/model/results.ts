@@ -113,3 +113,34 @@ export function delaysAtListener(state: PlanState, listener: Listener): Listener
   })
   return { delays, problem: null }
 }
+
+export interface DemoSettings {
+  delaySpeakerName: string
+  mainSpeakerName: string
+  /** How much later the delay speaker's sound reaches the listener than the main's, in ms. Negative: it arrives first. */
+  delayArrivesLaterByMs: number
+  /** Delay speaker level minus main speaker level at the listener, in dB. */
+  delayLouderByDb: number
+}
+
+/**
+ * What a listener actually hears from the first delay speaker and its main:
+ * the arrival difference and the level difference, for the headphone demo.
+ * Arrives later by = delay time − arrival gap (equal to the offset unless the
+ * delay was raised to 0 ms). Null if there is no delay speaker to compare, or
+ * either speaker is silent.
+ */
+export function demoSettingsAt(state: PlanState, listener: Listener): DemoSettings | null {
+  const d = delaysAtListener(state, listener).delays[0]
+  if (!d) return null
+  const { rows } = levelsAtListener(state, listener)
+  const delaySpl = rows.find((r) => r.speaker.id === d.delaySpeaker.id)?.splDb ?? null
+  const mainSpl = rows.find((r) => r.speaker.id === d.mainSpeaker.id)?.splDb ?? null
+  if (delaySpl === null || mainSpl === null) return null
+  return {
+    delaySpeakerName: d.delaySpeaker.name,
+    mainSpeakerName: d.mainSpeaker.name,
+    delayArrivesLaterByMs: d.delayMs - d.arrivalGapMs,
+    delayLouderByDb: delaySpl - mainSpl,
+  }
+}

@@ -40,6 +40,8 @@ check it with a calculator.
   show the same answer.
 - App state (room, placed speakers, selection) lives in `src/model/`: types
   plus a pure reducer, tested like the maths. No React there either.
+- Browser audio (the Web Audio headphone demo) lives in `src/audio/`. It
+  takes its numbers from `src/acoustics/` and does no acoustics maths itself.
 - Screen components go in `src/components/`. `src/App.tsx` holds the top
   level.
 - Example speaker data is in `data/`. Users import their own speaker

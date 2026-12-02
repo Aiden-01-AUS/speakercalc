@@ -134,3 +134,12 @@ export function amplifierPowerW({
 export function powerForLevelIncreaseW(startPowerW: number, increaseDb: number): number {
   return startPowerW * 10 ** (increaseDb / 10)
 }
+
+/**
+ * Amplitude ratio for a level change in dB: 10 ^ (dB ÷ 20). This scales a
+ * signal (for example an audio gain), where power ratios use ÷ 10.
+ * +6 dB is about twice the amplitude; −20 dB is a tenth.
+ */
+export function dbToAmplitude(levelDb: number): number {
+  return 10 ** (levelDb / 20)
+}

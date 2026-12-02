@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import handCalculations from '../acoustics/hand-calculations.json'
 import type { Point } from '../acoustics/geometry'
 import { initialPlanState, type Listener, type PlacedSpeaker, type PlanState, type SpeakerRole } from './room'
-import { delaysAtListener, levelsAtListener } from './results'
+import { delaysAtListener, demoSettingsAt, levelsAtListener } from './results'
 import type { SpeakerModel } from './speakerLibrary'
 
 /**
@@ -116,5 +116,34 @@ describe('delays at a listener', () => {
     const d = delaysAtListener(state, listener).delays[0]
     expect(d.delayMs).toBe(0)
     expect(d.clamped).toBe(true)
+  })
+})
+
+describe('headphone demo settings from the plan', () => {
+  it('has the delay speaker arriving one offset after the main (exercise 4)', () => {
+    const c = getCase('exercise-4')
+    const state = plan([speaker('main', 'main', { x: 10, y: 10 }), speaker('delay', 'delay', { x: 10, y: 25 })], {
+      temperatureC: c.inputs.temperatureC,
+      offsetMs: c.inputs.offsetMs,
+    })
+    const demo = demoSettingsAt(state, listener)!
+    expect(demo.delayArrivesLaterByMs).toBeCloseTo(c.inputs.offsetMs, 9)
+    // Same model and power, 5 m against 20 m: the delay speaker is 20 × log10(20 / 5) dB louder.
+    const levels = levelsAtListener(state, listener).rows
+    expect(demo.delayLouderByDb).toBeCloseTo(levels[1].splDb! - levels[0].splDb!, 9)
+    expect(demo.delayLouderByDb).toBeGreaterThan(0)
+  })
+
+  it('when the delay is raised to 0 ms, has the delay speaker arriving later by its whole extra distance', () => {
+    // Main 2 m from the listener, delay speaker 30 m away: no delay can line it up.
+    const state = plan([speaker('main', 'main', { x: 10, y: 28 }), speaker('delay', 'delay', { x: 10, y: 0 })])
+    const d = delaysAtListener(state, listener).delays[0]
+    expect(d.clamped).toBe(true)
+    expect(demoSettingsAt(state, listener)!.delayArrivesLaterByMs).toBeCloseTo(-d.arrivalGapMs, 9)
+    expect(-d.arrivalGapMs).toBeGreaterThan(state.offsetMs)
+  })
+
+  it('is null without a delay speaker', () => {
+    expect(demoSettingsAt(plan([speaker('main', 'main', { x: 10, y: 10 })]), listener)).toBeNull()
   })
 })
