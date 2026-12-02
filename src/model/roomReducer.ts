@@ -35,6 +35,7 @@ export type PlanAction =
   | { type: 'setTemperature'; temperatureC: number }
   | { type: 'setOffset'; offsetMs: number }
   | { type: 'setHeight'; id: string; heightM: number }
+  | { type: 'loadPlan'; state: PlanState }
 
 /** How many main speakers "Add speaker" makes before it switches to delays. */
 const MAINS_BEFORE_DELAYS = 2
@@ -173,6 +174,9 @@ export function planReducer(state: PlanState, action: PlanAction): PlanState {
         nextId: state.nextId + 1,
       }
     }
+
+    case 'loadPlan':
+      return action.state
 
     case 'setHeight':
       if (heightProblem(action.heightM) !== null) return state

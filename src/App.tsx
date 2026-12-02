@@ -1,11 +1,13 @@
-import { useMemo, useReducer, useState } from 'react'
-import { Plus, Printer, Ruler, Speaker, TriangleAlert, User } from 'lucide-react'
+import { useEffect, useMemo, useReducer, useState } from 'react'
+import { Plus, Printer, Ruler, Speaker, TriangleAlert, User, X } from 'lucide-react'
 import { initialPlanState, temperatureProblem } from './model/room'
 import { planReducer } from './model/roomReducer'
 import { levelMap, totalLevelAt } from './model/levelMap'
 import type { Point } from './acoustics/geometry'
 import { MapLegend } from './components/MapLegend'
 import { HearItPanel } from './components/HearItPanel'
+import { PlanFileButtons } from './components/PlanFileButtons'
+import { loadSavedPlan, savePlanLocally } from './model/autosave'
 import { speakerWarnings } from './model/warnings'
 import { ListenerPanel } from './components/ListenerPanel'
 import { NumberField } from './components/NumberField'
@@ -16,8 +18,23 @@ import { SpeakerLibraryPanel } from './components/SpeakerLibraryPanel'
 import { SpeakerPanel } from './components/SpeakerPanel'
 import { WorkedSheet } from './components/WorkedSheet'
 
+interface Notice {
+  message: string
+  details: string[]
+  isProblem: boolean
+}
+
 function App() {
-  const [state, dispatch] = useReducer(planReducer, initialPlanState)
+  // Start from the plan saved in this browser, if there is one.
+  const [saved] = useState(loadSavedPlan)
+  const [state, dispatch] = useReducer(planReducer, saved.state)
+  const [notice, setNotice] = useState<Notice | null>(
+    saved.restored ? { message: 'Welcome back: your last plan was restored.', details: saved.notes, isProblem: false } : null,
+  )
+  const notify = (message: string, details: string[] = [], isProblem = false) => setNotice({ message, details, isProblem })
+
+  // Autosave every change.
+  useEffect(() => savePlanLocally(state), [state])
   const [temperatureError, setTemperatureError] = useState<string | null>(null)
   const [showMap, setShowMap] = useState(false)
   const [pointer, setPointer] = useState<Point | null>(null)
@@ -51,8 +68,27 @@ function App() {
           <button type="button" onClick={() => window.print()}>
             <Printer size={18} aria-hidden="true" /> Print worked sheet
           </button>
+          <span className="toolbar-divider" aria-hidden="true" />
+          <PlanFileButtons state={state} dispatch={dispatch} notify={notify} />
         </div>
       </header>
+      {notice && (
+        <div className={`notice${notice.isProblem ? ' is-problem' : ''}`} role="status">
+          <div>
+            <p>{notice.message}</p>
+            {notice.details.length > 0 && (
+              <ul>
+                {notice.details.map((d) => (
+                  <li key={d}>{d}</li>
+                ))}
+              </ul>
+            )}
+          </div>
+          <button type="button" className="icon-button" aria-label="Dismiss message" onClick={() => setNotice(null)}>
+            <X size={16} aria-hidden="true" />
+          </button>
+        </div>
+      )}
 
       <main className="layout">
         <aside className="side">

@@ -75,6 +75,14 @@ export const MAX_TEMPERATURE_C = 50
 export const MIN_OFFSET_MS = 0
 export const MAX_OFFSET_MS = 50
 
+/** A rectangle on the floor plan where the audience is, in metres. x1 ≤ x2 and y1 ≤ y2. */
+export interface AudienceArea {
+  x1: number
+  y1: number
+  x2: number
+  y2: number
+}
+
 export interface PlanState {
   room: RoomSize
   /** The speaker library: every model a placed speaker can use. */
@@ -89,6 +97,8 @@ export interface PlanState {
   temperatureC: number
   /** Precedence offset added to every delay speaker, in ms. */
   offsetMs: number
+  /** Where the audience is, for the coverage score. Null until the user sets one. */
+  audienceArea: AudienceArea | null
   /** Used to give each new speaker or listener a unique id. */
   nextId: number
 }
@@ -105,6 +115,7 @@ export const initialPlanState: PlanState = {
   activeListenerId: null,
   temperatureC: DEFAULT_TEMPERATURE_C,
   offsetMs: DEFAULT_OFFSET_MS,
+  audienceArea: null,
   nextId: 1,
 }
 

@@ -1,0 +1,205 @@
+import { clampToRoom, type Point } from '../acoustics/geometry'
+import {
+  DEFAULT_EAR_HEIGHT_M,
+  DEFAULT_SPEAKER_HEIGHT_M,
+  heightProblem,
+  initialPlanState,
+  MAX_POWER_W,
+  offsetProblem,
+  roomSizeProblem,
+  temperatureProblem,
+  type Listener,
+  type PlacedSpeaker,
+  type PlanState,
+} from './room'
+import { parseSpeakerLibrary } from './speakerLibrary'
+
+/**
+ * Saving and loading a whole plan as JSON: for the browser's own storage
+ * and for plan files the user exports and imports. Loading checks
+ * everything, keeps what is good, and says what it had to skip or fix.
+ */
+
+export const PLAN_FILE_APP = 'speaker-planner'
+export const PLAN_FILE_VERSION = 1
+
+export interface PlanLoad {
+  /** The loaded plan, or null if the file could not be used at all. */
+  state: PlanState | null
+  /** Things that were skipped or fixed along the way. */
+  notes: string[]
+  /** Why the file could not be used, if it couldn't. */
+  problem: string | null
+}
+
+/** The plan as JSON text. Selection is not saved: it is not part of the plan. */
+export function serializePlan(state: PlanState): string {
+  const { room, models, speakers, listeners, temperatureC, offsetMs, audienceArea } = state
+  return JSON.stringify(
+    { app: PLAN_FILE_APP, version: PLAN_FILE_VERSION, room, models, speakers, listeners, temperatureC, offsetMs, audienceArea },
+    null,
+    2,
+  )
+}
+
+export function parsePlan(text: string): PlanLoad {
+  const fail = (problem: string): PlanLoad => ({ state: null, notes: [], problem })
+
+  let data: unknown
+  try {
+    data = JSON.parse(text)
+  } catch {
+    return fail('This file is not valid JSON, so it is not a plan.')
+  }
+  if (!isObject(data) || data.app !== PLAN_FILE_APP) return fail('This is not a Speaker Planner plan file.')
+  if (typeof data.version !== 'number' || data.version > PLAN_FILE_VERSION) {
+    return fail('This plan was saved by a newer version of the app and cannot be opened here.')
+  }
+
+  const notes: string[] = []
+
+  const room = isObject(data.room) ? { widthM: data.room.widthM as number, lengthM: data.room.lengthM as number } : null
+  const roomWhy = room ? roomSizeProblem(room.widthM, room.lengthM) : 'The room size is missing.'
+  if (!room || roomWhy) return fail(roomWhy ?? 'The room size is missing.')
+
+  const library = parseSpeakerLibrary(JSON.stringify({ speakers: Array.isArray(data.models) ? data.models : [] }))
+  if (library.models.length === 0) return fail('The plan has no usable speaker models.')
+  for (const s of library.skipped) notes.push(`Speaker model ${s.label} was skipped: ${s.reasons.join('; ')}.`)
+  const modelIds = new Set(library.models.map((m) => m.id))
+
+  const usedIds = new Set<string>()
+  const speakers: PlacedSpeaker[] = []
+  for (const [i, raw] of listOf(data.speakers).entries()) {
+    const label = nameOf(raw, `Speaker ${i + 1}`)
+    const why = basicProblem(raw, usedIds)
+    if (why) {
+      notes.push(`${label} was skipped: ${why}.`)
+      continue
+    }
+    const s = raw as Record<string, unknown>
+    if (s.role !== 'main' && s.role !== 'delay') {
+      notes.push(`${label} was skipped: its role must be "main" or "delay".`)
+      continue
+    }
+    if (typeof s.modelId !== 'string' || !modelIds.has(s.modelId)) {
+      notes.push(`${label} was skipped: its speaker model is not in the plan's library.`)
+      continue
+    }
+    if (typeof s.powerW !== 'number' || !Number.isFinite(s.powerW) || s.powerW < 0 || s.powerW > MAX_POWER_W) {
+      notes.push(`${label} was skipped: its power must be 0 to ${MAX_POWER_W} W.`)
+      continue
+    }
+    usedIds.add(s.id as string)
+    speakers.push({
+      id: s.id as string,
+      name: s.name as string,
+      role: s.role,
+      modelId: s.modelId,
+      powerW: s.powerW,
+      position: placed(s.position as Point, room, label, notes),
+      heightM: heightOf(s.heightM, DEFAULT_SPEAKER_HEIGHT_M, label, notes),
+    })
+  }
+
+  const listeners: Listener[] = []
+  for (const [i, raw] of listOf(data.listeners).entries()) {
+    const label = nameOf(raw, `Listener ${i + 1}`)
+    const why = basicProblem(raw, usedIds)
+    if (why) {
+      notes.push(`${label} was skipped: ${why}.`)
+      continue
+    }
+    const l = raw as Record<string, unknown>
+    usedIds.add(l.id as string)
+    listeners.push({
+      id: l.id as string,
+      name: l.name as string,
+      position: placed(l.position as Point, room, label, notes),
+      heightM: heightOf(l.heightM, DEFAULT_EAR_HEIGHT_M, label, notes),
+    })
+  }
+
+  let temperatureC = data.temperatureC as number
+  if (temperatureProblem(temperatureC) !== null) {
+    temperatureC = initialPlanState.temperatureC
+    notes.push(`The air temperature was missing or out of range, so it is ${temperatureC} °C.`)
+  }
+  let offsetMs = data.offsetMs as number
+  if (offsetProblem(offsetMs) !== null) {
+    offsetMs = initialPlanState.offsetMs
+    notes.push(`The precedence offset was missing or out of range, so it is ${offsetMs} ms.`)
+  }
+
+  const audienceArea = readArea(data.audienceArea, room, notes)
+
+  // New ids carry on after the highest number already used.
+  const highest = [...usedIds].map((id) => Number(id.split('-').at(-1))).filter(Number.isFinite)
+  const nextId = Math.max(0, ...highest) + 1
+
+  return {
+    state: {
+      room,
+      models: library.models,
+      speakers,
+      listeners,
+      selectedId: null,
+      activeListenerId: listeners[0]?.id ?? null,
+      temperatureC,
+      offsetMs,
+      audienceArea,
+      nextId,
+    },
+    notes,
+    problem: null,
+  }
+}
+
+/** Why an entry can't be a speaker or listener, before the role-specific checks. */
+function basicProblem(raw: unknown, usedIds: Set<string>): string | null {
+  if (!isObject(raw)) return 'it is not a valid entry'
+  if (typeof raw.id !== 'string' || raw.id === '') return 'its id is missing'
+  if (usedIds.has(raw.id)) return `its id "${raw.id}" is used twice`
+  if (typeof raw.name !== 'string' || raw.name.trim() === '') return 'its name is missing'
+  const p = raw.position
+  if (!isObject(p) || !isFiniteNumber(p.x) || !isFiniteNumber(p.y)) return 'its position is missing'
+  return null
+}
+
+function placed(position: Point, room: PlanState['room'], label: string, notes: string[]): Point {
+  const inside = clampToRoom(position, room)
+  if (inside.x !== position.x || inside.y !== position.y) notes.push(`${label} was outside the room and was moved to the nearest wall.`)
+  return inside
+}
+
+function heightOf(value: unknown, fallback: number, label: string, notes: string[]): number {
+  if (isFiniteNumber(value) && heightProblem(value) === null) return value
+  notes.push(`${label} had no valid height, so it is ${fallback} m.`)
+  return fallback
+}
+
+function readArea(value: unknown, room: PlanState['room'], notes: string[]): PlanState['audienceArea'] {
+  if (value === undefined || value === null) return null
+  if (!isObject(value) || ![value.x1, value.y1, value.x2, value.y2].every(isFiniteNumber)) {
+    notes.push('The audience area was not valid, so it was left out.')
+    return null
+  }
+  const a = clampToRoom({ x: value.x1 as number, y: value.y1 as number }, room)
+  const b = clampToRoom({ x: value.x2 as number, y: value.y2 as number }, room)
+  return { x1: Math.min(a.x, b.x), y1: Math.min(a.y, b.y), x2: Math.max(a.x, b.x), y2: Math.max(a.y, b.y) }
+}
+
+function listOf(value: unknown): unknown[] {
+  return Array.isArray(value) ? value : []
+}
+
+function nameOf(raw: unknown, fallback: string): string {
+  return isObject(raw) && typeof raw.name === 'string' && raw.name.trim() !== '' ? raw.name : fallback
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value)
+}

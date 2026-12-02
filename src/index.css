@@ -887,3 +887,45 @@ details.listen-for summary {
 details.listen-for ul {
   padding-left: 1.1rem;
 }
+
+/* Plan file buttons and messages */
+.toolbar-divider {
+  width: 1px;
+  align-self: stretch;
+  background: rgba(255, 255, 255, 0.25);
+  margin: 0 0.25rem;
+}
+
+.notice {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  margin: 1rem 1rem 0;
+  padding: 0.6rem 0.9rem;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--listener);
+  border-radius: 8px;
+  background: var(--card);
+  font-size: 0.95rem;
+}
+
+.notice.is-problem {
+  border-left-color: var(--problem);
+  color: var(--problem);
+}
+
+.notice p {
+  margin: 0;
+}
+
+.notice ul {
+  margin: 0.3rem 0 0;
+  padding-left: 1.1rem;
+  font-size: 0.9rem;
+}
+
+.icon-button {
+  padding: 0.3rem;
+  flex: none;
+}

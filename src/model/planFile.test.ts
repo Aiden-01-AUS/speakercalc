@@ -1,0 +1,80 @@
+import { describe, expect, it } from 'vitest'
+import { initialPlanState, type PlanState } from './room'
+import { planReducer, type PlanAction } from './roomReducer'
+import { parsePlan, serializePlan } from './planFile'
+
+const run = (...actions: PlanAction[]): PlanState => actions.reduce(planReducer, initialPlanState)
+
+const plan = run(
+  { type: 'addSpeaker' },
+  { type: 'addSpeaker' },
+  { type: 'addSpeaker' },
+  { type: 'addListener' },
+  { type: 'setTemperature', temperatureC: 31 },
+  { type: 'setOffset', offsetMs: 12 },
+  { type: 'resizeRoom', widthM: 24, lengthM: 36 },
+)
+
+/** A saved plan as an object, to break on purpose. */
+const saved = () => JSON.parse(serializePlan(plan))
+
+describe('saving and loading a plan', () => {
+  it('gets back the same plan it saved, with nothing selected', () => {
+    const { state, notes, problem } = parsePlan(serializePlan(plan))
+    expect(problem).toBeNull()
+    expect(notes).toEqual([])
+    expect(state).toEqual({ ...plan, selectedId: null, activeListenerId: plan.listeners[0].id })
+  })
+
+  it('carries on numbering after the loaded ids, so new things never clash', () => {
+    const { state } = parsePlan(serializePlan(plan))
+    const next = planReducer(state!, { type: 'addSpeaker' })
+    const ids = [...next.speakers, ...next.listeners].map((i) => i.id)
+    expect(new Set(ids).size).toBe(ids.length)
+  })
+
+  it('refuses broken JSON, other files and plans from a newer version', () => {
+    expect(parsePlan('{ nope').problem).toMatch(/not valid JSON/)
+    expect(parsePlan('{"speakers": []}').problem).toMatch(/not a Speaker Planner plan/)
+    expect(parsePlan(JSON.stringify({ ...saved(), version: 99 })).problem).toMatch(/newer version/)
+    expect(parsePlan(JSON.stringify({ ...saved(), room: { widthM: 2, lengthM: 40 } })).problem).toMatch(/Width/)
+  })
+
+  it('skips a speaker whose model is not in the library, and says so', () => {
+    const data = saved()
+    data.speakers[0].modelId = 'gone'
+    const { state, notes } = parsePlan(JSON.stringify(data))
+    expect(state!.speakers).toHaveLength(2)
+    expect(notes[0]).toMatch(/Main 1 was skipped: its speaker model/)
+  })
+
+  it('fills in a missing height (plans saved before heights existed)', () => {
+    const data = saved()
+    delete data.speakers[0].heightM
+    delete data.listeners[0].heightM
+    const { state, notes } = parsePlan(JSON.stringify(data))
+    expect(state!.speakers[0].heightM).toBe(2.5)
+    expect(state!.listeners[0].heightM).toBe(1.2)
+    expect(notes).toHaveLength(2)
+  })
+
+  it('moves anything outside the room back to the nearest wall', () => {
+    const data = saved()
+    data.listeners[0].position = { x: 99, y: 10 }
+    const { state, notes } = parsePlan(JSON.stringify(data))
+    expect(state!.listeners[0].position).toEqual({ x: 24, y: 10 })
+    expect(notes[0]).toMatch(/outside the room/)
+  })
+
+  it('uses defaults for a bad temperature or offset, with a note', () => {
+    const { state, notes } = parsePlan(JSON.stringify({ ...saved(), temperatureC: 500, offsetMs: 'x' }))
+    expect([state!.temperatureC, state!.offsetMs]).toEqual([20, 15])
+    expect(notes).toHaveLength(2)
+  })
+
+  it('never throws, whatever it is given', () => {
+    for (const text of ['', 'null', '[]', '{"app":"speaker-planner","version":1}', JSON.stringify({ ...saved(), speakers: [null, 3, {}] })]) {
+      expect(() => parsePlan(text)).not.toThrow()
+    }
+  })
+})

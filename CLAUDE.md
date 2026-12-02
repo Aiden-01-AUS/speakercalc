@@ -144,6 +144,15 @@ here, propose it and wait for approval first (see "How we work").
   which speakers were skipped and why. A broken file must never crash the
   app.
 
+## Saving plans
+
+- The plan autosaves in the browser (`localStorage`) and can be saved and
+  opened as a JSON plan file. Loading checks everything like the speaker
+  importer does: it keeps what is good, fixes or skips the rest, and lists
+  what it changed. A bad file never replaces the current plan.
+  `src/model/planFile.ts` holds the format; change its `version` if the
+  format changes.
+
 ## How we work
 
 - Plan first. For each task, show a short plan and wait for my OK before
