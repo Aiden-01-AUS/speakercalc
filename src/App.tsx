@@ -8,7 +8,7 @@ import { levelMap, totalLevelAt } from './model/levelMap'
 import { initialPlanState, rectCentre, rectSize, STAGE_ID, temperatureProblem } from './model/room'
 import { planReducer } from './model/roomReducer'
 import { DEFAULT_SNAP_STEP_M } from './model/snap'
-import { ringStarts, soundEndMs, soundRings } from './model/soundRings'
+import { ringStarts, shownSoundTimeMs, soundEndMs, soundRings } from './model/soundRings'
 import { CoveragePanel } from './components/CoveragePanel'
 import { DelaySettingsPanel } from './components/DelaySettingsPanel'
 import { HearItPanel } from './components/HearItPanel'
@@ -69,7 +69,7 @@ function App() {
   const pointerLevel = showMap && pointer ? totalLevelAt(state, pointer) : null
   const starts = useMemo(() => ringStarts(state, best), [state, best])
   const soundEnd = useMemo(() => soundEndMs(state, best), [state, best])
-  const rings = soundTimeMs === null ? null : soundRings(state, best, repeatPulses ? soundTimeMs : Math.min(soundTimeMs, soundEnd), repeatPulses)
+  const rings = soundTimeMs === null ? null : soundRings(state, best, shownSoundTimeMs(soundTimeMs, soundEnd, repeatPulses), repeatPulses)
 
   const selectedSpeaker = speakers.find((s) => s.id === state.selectedId) ?? null
   const selectedListener = state.listeners.find((l) => l.id === state.selectedId) ?? null

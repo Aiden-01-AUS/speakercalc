@@ -3,7 +3,7 @@ import { speedOfSound, wavefrontRadiusM } from '../acoustics/acoustics'
 import { distance3d } from '../acoustics/geometry'
 import { bestDelays } from './bestDelay'
 import { DEFAULT_EAR_HEIGHT_M, initialPlanState, placeStage, type PlacedSpeaker, type PlanState, type SpeakerRole } from './room'
-import { loopPulseTimeMs, PULSE_INTERVAL_MS, ringStarts, soundEndMs, soundRings, type SoundRing } from './soundRings'
+import { loopPulseTimeMs, PULSE_INTERVAL_MS, ringStarts, shownSoundTimeMs, soundEndMs, soundRings, type SoundRing } from './soundRings'
 
 /** These tests are laid out for a 20 m × 40 m room and an 8 m × 6 m stage in the middle, whatever the app's defaults are. */
 const testRoom = { widthM: 20, lengthM: 40 }
@@ -127,6 +127,14 @@ describe('repeating pulses', () => {
     }
     // Before that, the clock is left alone.
     expect(loopPulseTimeMs(endMs / 2, endMs)).toBe(endMs / 2)
+  })
+
+  it('shows a single pulse stopped at its end, and repeating pulses looped', () => {
+    const endMs = soundEndMs(mainAndDelay, best)
+    const late = endMs + 3.5 * PULSE_INTERVAL_MS
+    expect(shownSoundTimeMs(late, endMs, false)).toBe(endMs)
+    expect(shownSoundTimeMs(late, endMs, true)).toBe(loopPulseTimeMs(late, endMs))
+    expect(shownSoundTimeMs(endMs / 2, endMs, false)).toBe(endMs / 2)
   })
 
   it('without repeating, is one ring per speaker as before', () => {

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import { Pause, Play, RotateCcw } from 'lucide-react'
 import { DEFAULT_EAR_HEIGHT_M } from '../model/room'
-import { loopPulseTimeMs, PULSE_INTERVAL_MS, SLOW_MOTION_FACTOR, type RingStart } from '../model/soundRings'
+import { PULSE_INTERVAL_MS, shownSoundTimeMs, SLOW_MOTION_FACTOR, type RingStart } from '../model/soundRings'
 import { m, ms } from './format'
 
 interface Props {
@@ -32,7 +32,7 @@ export function SoundControls({ timeMs, setTimeMs, endMs, starts, repeat, setRep
   const shown = timeMs !== null
   // Repeating, the slider covers the first pulses plus one interval, after which the picture repeats.
   const sliderEndMs = repeat ? endMs + PULSE_INTERVAL_MS : endMs
-  const time = Math.min(timeMs ?? 0, sliderEndMs)
+  const time = shownSoundTimeMs(timeMs ?? 0, endMs, repeat)
 
   // Advance the clock once per frame, slowed down. A single pulse stops at the end;
   // repeating pulses keep going, looped back by whole intervals so nothing jumps.
@@ -44,14 +44,9 @@ export function SoundControls({ timeMs, setTimeMs, endMs, starts, repeat, setRep
     let frame = requestAnimationFrame(function tick(now) {
       const raw = timeRef.current + (now - last) / SLOW_MOTION_FACTOR
       last = now
-      if (repeat) {
-        setTimeMs(loopPulseTimeMs(raw, endMs))
-        frame = requestAnimationFrame(tick)
-      } else {
-        setTimeMs(Math.min(raw, endMs))
-        if (raw >= endMs) setPlaying(false)
-        else frame = requestAnimationFrame(tick)
-      }
+      setTimeMs(shownSoundTimeMs(raw, endMs, repeat))
+      if (!repeat && raw >= endMs) setPlaying(false)
+      else frame = requestAnimationFrame(tick)
     })
     return () => cancelAnimationFrame(frame)
   }, [playing, repeat, endMs, setTimeMs])

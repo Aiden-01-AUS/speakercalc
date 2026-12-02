@@ -104,3 +104,12 @@ export function loopPulseTimeMs(timeMs: number, endMs: number): number {
   if (timeMs < endMs + PULSE_INTERVAL_MS) return timeMs
   return timeMs - Math.floor((timeMs - endMs) / PULSE_INTERVAL_MS) * PULSE_INTERVAL_MS
 }
+
+/**
+ * The moment to show for a clock reading, in ms: a single pulse stops at
+ * endMs; repeating pulses loop (see loopPulseTimeMs). The slider, the
+ * readout and the rings all use this, so they always agree.
+ */
+export function shownSoundTimeMs(timeMs: number, endMs: number, repeat: boolean): number {
+  return repeat ? loopPulseTimeMs(timeMs, endMs) : Math.min(timeMs, endMs)
+}
