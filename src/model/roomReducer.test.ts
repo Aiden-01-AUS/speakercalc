@@ -1,16 +1,19 @@
 import { describe, expect, it } from 'vitest'
-import { initialPlanState, roomSizeProblem, type PlanState } from './room'
+import { DEFAULT_ROOM_LENGTH_M, DEFAULT_ROOM_WIDTH_M, initialPlanState, roomSizeProblem, type PlanState } from './room'
 import { planReducer, type PlanAction } from './roomReducer'
 
+/** These tests are laid out for a 20 m × 40 m room, whatever the app's default size is. */
+const testPlan: PlanState = { ...initialPlanState, room: { widthM: 20, lengthM: 40 } }
+
 function run(...actions: PlanAction[]): PlanState {
-  return actions.reduce(planReducer, initialPlanState)
+  return actions.reduce(planReducer, testPlan)
 }
 
 const add: PlanAction = { type: 'addSpeaker' }
 
 describe('room plan', () => {
-  it('opens as an empty 20 m by 40 m room', () => {
-    expect(initialPlanState.room).toEqual({ widthM: 20, lengthM: 40 })
+  it('opens as an empty room of the default size', () => {
+    expect(initialPlanState.room).toEqual({ widthM: DEFAULT_ROOM_WIDTH_M, lengthM: DEFAULT_ROOM_LENGTH_M })
     expect(initialPlanState.speakers).toEqual([])
   })
 
@@ -121,13 +124,13 @@ describe('speaker models and power', () => {
 
   it('adds imported models to the library', () => {
     const extra = { ...initialPlanState.models[0], id: 'real-1', model: 'Real One' }
-    const state = planReducer(initialPlanState, { type: 'importModels', models: [extra] })
+    const state = planReducer(testPlan, { type: 'importModels', models: [extra] })
     expect(state.models.map((m) => m.id)).toContain('real-1')
     expect(state.models).toHaveLength(initialPlanState.models.length + 1)
   })
 
   it('does nothing when the library is empty', () => {
-    const empty = { ...initialPlanState, models: [] }
+    const empty = { ...testPlan, models: [] }
     expect(planReducer(empty, add)).toBe(empty)
   })
 })

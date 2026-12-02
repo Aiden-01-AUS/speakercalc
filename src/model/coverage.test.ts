@@ -3,15 +3,18 @@ import { coverageOf, coverageVerdict } from './coverage'
 import { defaultAudienceArea, initialPlanState, type PlacedSpeaker, type PlanState } from './room'
 import { planReducer } from './roomReducer'
 
+/** These tests are laid out for a 20 m × 40 m room, whatever the app's default size is. */
+const testPlan: PlanState = { ...initialPlanState, room: { widthM: 20, lengthM: 40 } }
+
 const model = initialPlanState.models[0]
 function speaker(id: string, x: number, y: number, powerW = 100): PlacedSpeaker {
   // At ear height, so distances are flat and easy to check.
   return { id, name: id, role: 'main', position: { x, y }, heightM: 1.2, modelId: model.id, powerW }
 }
 const withArea = (speakers: PlacedSpeaker[]): PlanState => ({
-  ...initialPlanState,
+  ...testPlan,
   speakers,
-  audienceArea: defaultAudienceArea(initialPlanState.room),
+  audienceArea: defaultAudienceArea(testPlan.room),
 })
 
 describe('coverage score', () => {
@@ -48,7 +51,7 @@ describe('coverage score', () => {
   })
 
   it('is null without an area or without sound', () => {
-    expect(coverageOf({ ...initialPlanState, speakers: [speaker('main', 10, 0)] })).toBeNull()
+    expect(coverageOf({ ...testPlan, speakers: [speaker('main', 10, 0)] })).toBeNull()
     expect(coverageOf(withArea([]))).toBeNull()
   })
 })
@@ -56,14 +59,14 @@ describe('coverage score', () => {
 describe('setting the audience area', () => {
   it('turns it round, keeps it in the room, and refuses a sliver', () => {
     const set = (x1: number, y1: number, x2: number, y2: number) =>
-      planReducer(initialPlanState, { type: 'setAudienceArea', area: { x1, y1, x2, y2 } }).audienceArea
+      planReducer(testPlan, { type: 'setAudienceArea', area: { x1, y1, x2, y2 } }).audienceArea
     expect(set(15, 30, 5, 10)).toEqual({ x1: 5, y1: 10, x2: 15, y2: 30 })
     expect(set(-5, 10, 50, 60)).toEqual({ x1: 0, y1: 10, x2: 20, y2: 40 })
     expect(set(5, 10, 5.2, 30)).toBeNull()
   })
 
   it('shrinks with the room', () => {
-    let state = planReducer(initialPlanState, { type: 'setAudienceArea', area: defaultAudienceArea(initialPlanState.room) })
+    let state = planReducer(testPlan, { type: 'setAudienceArea', area: defaultAudienceArea(testPlan.room) })
     state = planReducer(state, { type: 'resizeRoom', widthM: 12, lengthM: 15 })
     expect(state.audienceArea).toEqual({ x1: 0, y1: 3, x2: 12, y2: 15 })
   })

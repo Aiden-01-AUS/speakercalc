@@ -6,6 +6,9 @@ import { bestDelays, ECHO_LIMIT_MS } from './bestDelay'
 import { areaSpots } from './coverage'
 import { DEFAULT_EAR_HEIGHT_M, initialPlanState, type PlacedSpeaker, type PlanState, type SpeakerRole } from './room'
 
+/** These tests are laid out for a 20 m × 40 m room, whatever the app's default size is. */
+const testPlan: PlanState = { ...initialPlanState, room: { widthM: 20, lengthM: 40 } }
+
 interface HandCase {
   id: string
   inputs: Record<string, unknown>
@@ -18,7 +21,7 @@ const model = initialPlanState.models[0]
 function speaker(id: string, role: SpeakerRole, x: number, y: number, powerW = 100, heightM = 2.5): PlacedSpeaker {
   return { id, name: id, role, position: { x, y }, heightM, modelId: model.id, powerW }
 }
-const plan = (speakers: PlacedSpeaker[], extra: Partial<PlanState> = {}): PlanState => ({ ...initialPlanState, speakers, ...extra })
+const plan = (speakers: PlacedSpeaker[], extra: Partial<PlanState> = {}): PlanState => ({ ...testPlan, speakers, ...extra })
 // Same power, so the delay speaker is the loudest everywhere it is the nearer one.
 const mainAndDelay = plan([speaker('main', 'main', 10, 0), speaker('delay', 'delay', 10, 20)])
 

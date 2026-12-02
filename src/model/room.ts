@@ -4,10 +4,10 @@ import type { Point, RoomSize } from '../acoustics/geometry'
 import { parseSpeakerLibrary, type SpeakerModel } from './speakerLibrary'
 
 /** Room width when the app opens, in metres. */
-export const DEFAULT_ROOM_WIDTH_M = 20
+export const DEFAULT_ROOM_WIDTH_M = 80
 
 /** Room length when the app opens, in metres. */
-export const DEFAULT_ROOM_LENGTH_M = 40
+export const DEFAULT_ROOM_LENGTH_M = 83
 
 /** Smallest room width or length allowed, in metres. */
 export const MIN_ROOM_M = 5

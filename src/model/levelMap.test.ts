@@ -3,13 +3,16 @@ import handCalculations from '../acoustics/hand-calculations.json'
 import { initialPlanState, type PlanState } from './room'
 import { BAND_COUNT, bandIndex, bandTopDb, levelMap, mapStepM, MAX_MAP_CELLS, totalLevelAt } from './levelMap'
 
+/** These tests are laid out for a 20 m × 40 m room, whatever the app's default size is. */
+const testPlan: PlanState = { ...initialPlanState, room: { widthM: 20, lengthM: 40 } }
+
 const ex1 = (handCalculations.cases as unknown as { id: string; inputs: Record<string, number>; expected: Record<string, number> }[]).find(
   (c) => c.id === 'exercise-1',
 )!
 
 const model = { ...initialPlanState.models[0], id: 'm', sensitivityDb: ex1.inputs.sensitivityDb }
 const oneSpeaker: PlanState = {
-  ...initialPlanState,
+  ...testPlan,
   models: [model],
   // Speaker at ear height, so the map's distances match the flat exercise.
   speakers: [{ id: 's', name: 'Main 1', role: 'main', position: { x: 10, y: 2 }, heightM: 1.2, modelId: 'm', powerW: ex1.inputs.powerW }],
@@ -56,7 +59,7 @@ describe('loudness map', () => {
   })
 
   it('is empty (null) when no speaker is playing', () => {
-    const map = levelMap(initialPlanState)
+    const map = levelMap(testPlan)
     expect(map.topDb).toBeNull()
     expect(map.maxDb).toBeNull()
     expect(map.levelsDb.every((l) => l === null)).toBe(true)

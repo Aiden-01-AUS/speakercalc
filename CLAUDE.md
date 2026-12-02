@@ -3,7 +3,7 @@
 ## What we are building
 
 A speaker placement calculator and simulator that runs in a web browser.
-The user places main and delay speakers in a room (20 m wide × 40 m long by
+The user places main and delay speakers in a room (80 m wide × 83 m long by
 default), adds listener positions, and the app works out the SPL at each
 listener, the delay time for each delay speaker and the amplifier power
 needed. It also simulates what a person hears at different spots in the
