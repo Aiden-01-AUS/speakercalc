@@ -40,7 +40,6 @@ function App() {
 
   // Autosave every change.
   useEffect(() => savePlanLocally(state), [state])
-  const [temperatureError, setTemperatureError] = useState<string | null>(null)
   const [showMap, setShowMap] = useState(false)
   const [pointer, setPointer] = useState<Point | null>(null)
   // Only recomputed when speakers, models or the room change, not on every render.
@@ -174,18 +173,10 @@ function App() {
                   value={state.temperatureC}
                   step={1}
                   decimals={1}
-                  onCommit={(temperatureC) => {
-                    const why = temperatureProblem(temperatureC)
-                    setTemperatureError(why)
-                    if (why === null) dispatch({ type: 'setTemperature', temperatureC })
-                  }}
+                  check={temperatureProblem}
+                  onCommit={(temperatureC) => dispatch({ type: 'setTemperature', temperatureC })}
                 />
               </div>
-              {temperatureError && (
-                <p className="problem" role="alert">
-                  {temperatureError}
-                </p>
-              )}
             </div>
           </div>
           <button type="button" className="stage-summary" onClick={() => dispatch({ type: 'select', id: STAGE_ID })}>

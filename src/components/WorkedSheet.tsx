@@ -3,6 +3,7 @@ import { delaysAtListener, levelsAtListener } from '../model/results'
 import { modelLabel } from '../model/speakerLibrary'
 import { speakerWarnings } from '../model/warnings'
 import { OFF_AXIS_FLOOR_DB, speedOfSound } from '../acoustics/acoustics'
+import { db, deg, m, ms, term } from './format'
 import { RoomView } from './RoomView'
 import { MapLegend } from './MapLegend'
 import type { LevelMap } from '../model/levelMap'
@@ -19,13 +20,6 @@ interface Props {
   /** Best delay setting for each delay speaker. */
   best?: BestDelays | null
 }
-
-const m = (v: number) => `${v.toFixed(2)} m`
-const db = (v: number) => `${v.toFixed(1)} dB`
-const ms = (v: number) => `${v.toFixed(1)} ms`
-/** Intermediate terms get 2 decimal places so the reader's sum lands on the 1 dp answer. */
-const term = (v: number) => v.toFixed(2)
-const deg = (v: number) => `${v.toFixed(1)}°`
 
 /** What the model leaves out, so the reader knows what the numbers do and don't include. */
 const ASSUMPTIONS = [

@@ -1,8 +1,9 @@
-import { useState, type Dispatch } from 'react'
+import type { Dispatch } from 'react'
 import { Timer, TriangleAlert } from 'lucide-react'
 import { ECHO_LIMIT_MS, type BestDelays } from '../model/bestDelay'
 import { offsetProblem, type PlanState } from '../model/room'
 import type { PlanAction } from '../model/roomReducer'
+import { at, m, ms, term } from './format'
 import { NumberField } from './NumberField'
 
 interface Props {
@@ -11,15 +12,9 @@ interface Props {
   dispatch: Dispatch<PlanAction>
 }
 
-const m = (v: number) => `${v.toFixed(2)} m`
-const ms = (v: number) => `${v.toFixed(1)} ms`
-/** Working terms to 2 decimal places, so the reader's sum lands on the 1 dp answer. */
-const term = (v: number) => `${v.toFixed(2)} ms`
-const at = (p: { x: number; y: number }) => `(${p.x.toFixed(2)}, ${p.y.toFixed(2)} m)`
 
 /** The precedence offset, and the one delay to dial into each delay speaker. */
 export function DelaySettingsPanel({ state, best, dispatch }: Props) {
-  const [offsetError, setOffsetError] = useState<string | null>(null)
   const where = state.audienceArea ? 'the audience area' : 'the stadium'
 
   return (
@@ -32,17 +27,9 @@ export function DelaySettingsPanel({ state, best, dispatch }: Props) {
         value={state.offsetMs}
         step={1}
         decimals={1}
-        onCommit={(offsetMs) => {
-          const why = offsetProblem(offsetMs)
-          setOffsetError(why)
-          if (why === null) dispatch({ type: 'setOffset', offsetMs })
-        }}
+        check={offsetProblem}
+        onCommit={(offsetMs) => dispatch({ type: 'setOffset', offsetMs })}
       />
-      {offsetError && (
-        <p className="problem" role="alert">
-          {offsetError}
-        </p>
-      )}
 
       {best.problem && <p className="problem">{best.problem}</p>}
       {!best.problem && best.delays.length === 0 && <p className="hint">No delay speakers. Set a speaker's role to Delay to get its best delay.</p>}
@@ -61,11 +48,11 @@ export function DelaySettingsPanel({ state, best, dispatch }: Props) {
               <ol className="working">
                 <li>
                   <span>Arrival gap</span>({m(d.setFor.mainDistanceM)} − {m(d.setFor.delayDistanceM)}) ÷ {d.setFor.speedMps.toFixed(2)} m/s × 1000 ={' '}
-                  {term(d.setFor.arrivalGapMs)}
+                  {term(d.setFor.arrivalGapMs)} ms
                 </li>
                 <li>
                   <span>Add the offset</span>
-                  {term(d.setFor.arrivalGapMs)} + {ms(d.setFor.offsetMs)} = {d.clamped ? 'below 0, raised to 0.0 ms' : ms(d.delayMs)}
+                  {term(d.setFor.arrivalGapMs)} ms + {ms(d.setFor.offsetMs)} = {d.clamped ? 'below 0, raised to 0.0 ms' : ms(d.delayMs)}
                 </li>
               </ol>
               {d.latest && (

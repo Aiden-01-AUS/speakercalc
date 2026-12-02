@@ -1,14 +1,12 @@
 import { Timer, TriangleAlert, User, Volume2 } from 'lucide-react'
 import type { PlanState } from '../model/room'
 import { delaysAtListener, levelsAtListener } from '../model/results'
+import { db, m, ms } from './format'
 
 interface Props {
   state: PlanState
 }
 
-const m = (v: number) => `${v.toFixed(2)} m`
-const db = (v: number) => `${v.toFixed(1)} dB`
-const ms = (v: number) => `${v.toFixed(1)} ms`
 
 /** Levels and delay times for the listener being shown, with the working. */
 export function ResultsPanel({ state }: Props) {

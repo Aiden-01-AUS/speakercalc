@@ -8,6 +8,12 @@ interface Props {
   decimals?: number
   /** Called with the typed number when the user presses Enter or leaves the box. */
   onCommit: (value: number) => void
+  /**
+   * Why a typed number is not allowed, or null if it is fine (for example
+   * temperatureProblem). A refused number shows the reason under the box
+   * and onCommit is not called.
+   */
+  check?: (value: number) => string | null
   step?: number
 }
 
@@ -16,9 +22,10 @@ interface Props {
  * when they press Enter or move away. Anything that is not a number is
  * thrown away and the box shows the current value again.
  */
-export function NumberField({ label, value, onCommit, step = 0.1, decimals = 2 }: Props) {
+export function NumberField({ label, value, onCommit, check, step = 0.1, decimals = 2 }: Props) {
   const id = useId()
   const [draft, setDraft] = useState<string | null>(null)
+  const [problem, setProblem] = useState<string | null>(null)
   const cancelled = useRef(false)
 
   function commit() {
@@ -26,7 +33,11 @@ export function NumberField({ label, value, onCommit, step = 0.1, decimals = 2 }
     cancelled.current = false
     if (draft !== null && !wasCancelled) {
       const n = Number(draft)
-      if (draft.trim() !== '' && Number.isFinite(n)) onCommit(n)
+      if (draft.trim() !== '' && Number.isFinite(n)) {
+        const why = check?.(n) ?? null
+        setProblem(why)
+        if (why === null) onCommit(n)
+      }
     }
     setDraft(null)
   }
@@ -51,6 +62,11 @@ export function NumberField({ label, value, onCommit, step = 0.1, decimals = 2 }
           }
         }}
       />
+      {problem && (
+        <p className="problem" role="alert">
+          {problem}
+        </p>
+      )}
     </div>
   )
 }

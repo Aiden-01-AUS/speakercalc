@@ -4,6 +4,7 @@ import { STAGE_CLEARANCE_M, STAGE_ID, type Listener, type PlacedSpeaker, type Pl
 import type { PlanAction } from '../model/roomReducer'
 import { speakerWarnings } from '../model/warnings'
 import { bandIndex, type LevelMap } from '../model/levelMap'
+import { m } from './format'
 import type { Coverage } from '../model/coverage'
 import type { BestDelays } from '../model/bestDelay'
 
@@ -159,7 +160,7 @@ export function RoomView({ state, dispatch, map = null, coverage = null, best = 
       className={`room${map ? ' with-map' : ''}`}
       viewBox={`${-margin} ${-margin} ${widthM + 2 * margin} ${lengthM + 2 * margin}`}
       role="group"
-      aria-label={`Stadium, ${widthM.toFixed(2)} m wide and ${lengthM.toFixed(2)} m long, stage from ${formatM(state.stage.x1)} to ${formatM(state.stage.x2)} across and ${formatM(state.stage.y1)} to ${formatM(state.stage.y2)} along`}
+      aria-label={`Stadium, ${widthM.toFixed(2)} m wide and ${lengthM.toFixed(2)} m long, stage from ${m(state.stage.x1)} to ${m(state.stage.x2)} across and ${m(state.stage.y1)} to ${m(state.stage.y2)} along`}
       onPointerMove={moveDrag}
       onPointerUp={endDrag}
       onPointerCancel={endDrag}
@@ -201,7 +202,7 @@ export function RoomView({ state, dispatch, map = null, coverage = null, best = 
         className={`stage-item${state.selectedId === STAGE_ID ? ' selected' : ''}`}
         tabIndex={0}
         role="button"
-        aria-label={`Stage, ${formatM(state.stage.x2 - state.stage.x1)} across by ${formatM(state.stage.y2 - state.stage.y1)} along. Drag or use the arrow keys to move it.`}
+        aria-label={`Stage, ${m(state.stage.x2 - state.stage.x1)} across by ${m(state.stage.y2 - state.stage.y1)} along. Drag or use the arrow keys to move it.`}
         aria-pressed={state.selectedId === STAGE_ID}
         onPointerDown={startStageDrag}
         onFocus={() => dispatch({ type: 'select', id: STAGE_ID })}
@@ -228,7 +229,7 @@ export function RoomView({ state, dispatch, map = null, coverage = null, best = 
 
       {/* Sizes along the edges */}
       <text className="label" x={widthM / 2} y={-1.2 * unit} fontSize={font} textAnchor="middle">
-        {formatM(widthM)} wide
+        {m(widthM)} wide
       </text>
       <text
         className="label"
@@ -238,7 +239,7 @@ export function RoomView({ state, dispatch, map = null, coverage = null, best = 
         textAnchor="middle"
         transform={`rotate(-90 ${-1.2 * unit} ${lengthM / 2})`}
       >
-        {formatM(lengthM)} long
+        {m(lengthM)} long
       </text>
       <text className="label faint" x={widthM} y={lengthM + 1.3 * unit} fontSize={font * 0.8} textAnchor="end">
         Grid: {step} m
@@ -337,7 +338,7 @@ export function RoomView({ state, dispatch, map = null, coverage = null, best = 
             <g key={`line-${s.id}`} className="sightline" aria-hidden="true">
               <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} />
               <text className="label faint" x={(a.x + b.x) / 2} y={(a.y + b.y) / 2 - 0.3 * unit} fontSize={font * 0.75} textAnchor="middle">
-                {formatM(metres)}
+                {m(metres)}
               </text>
             </g>
           )
@@ -387,7 +388,7 @@ export function RoomView({ state, dispatch, map = null, coverage = null, best = 
             className={`speaker ${s.role}${selected ? ' selected' : ''}${overLimit ? ' over-limit' : ''}`}
             tabIndex={0}
             role="button"
-            aria-label={`${s.name}, ${s.role} speaker${overLimit ? ', pushed past its limits' : ''}, ${formatM(s.position.x)} across, ${formatM(s.position.y)} along. Arrow keys move it, Delete removes it.`}
+            aria-label={`${s.name}, ${s.role} speaker${overLimit ? ', pushed past its limits' : ''}, ${m(s.position.x)} across, ${m(s.position.y)} along. Arrow keys move it, Delete removes it.`}
             aria-pressed={selected}
             onPointerDown={(e) => startDrag(e, s)}
             onFocus={() => dispatch({ type: 'select', id: s.id })}
@@ -474,7 +475,7 @@ export function RoomView({ state, dispatch, map = null, coverage = null, best = 
             className={`listener${selected ? ' selected' : ''}${shown ? ' shown' : ''}`}
             tabIndex={0}
             role="button"
-            aria-label={`${l.name}, listener, ${formatM(l.position.x)} across, ${formatM(l.position.y)} along. Arrow keys move it, Delete removes it.`}
+            aria-label={`${l.name}, listener, ${m(l.position.x)} across, ${m(l.position.y)} along. Arrow keys move it, Delete removes it.`}
             aria-pressed={selected}
             onPointerDown={(e) => startDrag(e, l)}
             onFocus={() => dispatch({ type: 'select', id: l.id })}
@@ -514,8 +515,4 @@ function range(start: number, endExclusive: number, step: number): number[] {
   const out: number[] = []
   for (let v = start; v < endExclusive - 1e-9; v += step) out.push(v)
   return out
-}
-
-function formatM(m: number): string {
-  return `${m.toFixed(2)} m`
 }

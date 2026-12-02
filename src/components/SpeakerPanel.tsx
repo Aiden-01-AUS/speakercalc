@@ -64,34 +64,19 @@ interface PositionProps {
 
 /** Exact position boxes for a speaker or listener, in metres: across, along, and height. */
 export function PositionFields({ id, x, y, heightM, heightLabel, dispatch }: PositionProps) {
-  const [problem, setProblem] = useState<string | null>(null)
   return (
     <>
       <div className="pair">
         <NumberField label="Across, x (m)" value={x} onCommit={(nx) => dispatch({ type: 'moveItem', id, position: { x: nx, y } })} />
         <NumberField label="Along, y (m)" value={y} onCommit={(ny) => dispatch({ type: 'moveItem', id, position: { x, y: ny } })} />
       </div>
-      <NumberField
-        label={heightLabel}
-        value={heightM}
-        onCommit={(h) => {
-          const why = heightProblem(h)
-          setProblem(why)
-          if (why === null) dispatch({ type: 'setHeight', id, heightM: h })
-        }}
-      />
-      {problem && (
-        <p className="problem" role="alert">
-          {problem}
-        </p>
-      )}
+      <NumberField label={heightLabel} value={heightM} check={heightProblem} onCommit={(h) => dispatch({ type: 'setHeight', id, heightM: h })} />
     </>
   )
 }
 
 /** Which way the speaker points: aim across the floor plan and tilt up or down, in degrees. */
 function AimFields({ speaker, coverage, dispatch }: { speaker: PlacedSpeaker; coverage: string | null; dispatch: Dispatch<PlanAction> }) {
-  const [problem, setProblem] = useState<string | null>(null)
   const { id } = speaker
   return (
     <>
@@ -102,18 +87,10 @@ function AimFields({ speaker, coverage, dispatch }: { speaker: PlacedSpeaker; co
           value={speaker.tiltDeg}
           step={1}
           decimals={1}
-          onCommit={(tiltDeg) => {
-            const why = tiltProblem(tiltDeg)
-            setProblem(why)
-            if (why === null) dispatch({ type: 'setTilt', id, tiltDeg })
-          }}
+          check={tiltProblem}
+          onCommit={(tiltDeg) => dispatch({ type: 'setTilt', id, tiltDeg })}
         />
       </div>
-      {problem && (
-        <p className="problem" role="alert">
-          {problem}
-        </p>
-      )}
       <p className="hint">
         Aim 0° points along the stadium (+y), 90° across (+x). Tilt below 0 points down.
         {coverage && ` Coverage ${coverage}: 6 dB quieter at the edges, shown in the stadium when selected.`}
