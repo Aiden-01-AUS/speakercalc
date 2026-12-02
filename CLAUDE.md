@@ -73,10 +73,14 @@ here, propose it and wait for approval first (see "How we work").
 - **Delay time:**
   `delay = (distance from main − distance from delay speaker) ÷ c × 1000 + offset`.
   Both distances are measured to the same listener. The default precedence
-  (Haas) offset is **15 ms**, which the user can change.
+  (Haas) offset is **15 ms**, which the user can change. A delay is never
+  negative: if the formula gives less than 0 ms, use 0 ms and flag it, so
+  the screen can warn that the delay speaker is too far from the listener
+  compared with the main speakers.
 - **Amplifier power for a target SPL:**
   `power = 10 ^ ((target SPL + headroom − sensitivity + 20 × log10(distance)) ÷ 10)`.
-  Default headroom is **10 dB**, which the user can change.
+  Default headroom is **10 dB**, which the user can change. Headroom 0
+  gives the bare physics; exercise 6 is tested that way.
 - **Twice as loud** means +10 dB, which is ten times the power.
 - **Edge cases:** distances under 1 m are treated as 1 m. A speaker at 0 W
   gives no output and is left out of the combined total, rather than
