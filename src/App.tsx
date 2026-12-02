@@ -7,6 +7,7 @@ import { coverageOf } from './model/coverage'
 import { levelMap, totalLevelAt } from './model/levelMap'
 import { initialPlanState, rectCentre, rectSize, STAGE_ID, temperatureProblem } from './model/room'
 import { planReducer } from './model/roomReducer'
+import { DEFAULT_SNAP_STEP_M } from './model/snap'
 import { ringStarts, soundEndMs, soundRings } from './model/soundRings'
 import { CoveragePanel } from './components/CoveragePanel'
 import { DelaySettingsPanel } from './components/DelaySettingsPanel'
@@ -20,6 +21,7 @@ import { ResultsPanel } from './components/ResultsPanel'
 import { RoomKey } from './components/RoomKey'
 import { RoomSizeInputs } from './components/RoomSizeInputs'
 import { RoomView } from './components/RoomView'
+import { SnapControls } from './components/SnapControls'
 import { SoundControls } from './components/SoundControls'
 import { SpeakerLibraryPanel } from './components/SpeakerLibraryPanel'
 import { SpeakerPanel } from './components/SpeakerPanel'
@@ -45,6 +47,9 @@ function App() {
   // The moment the sound animation shows, in ms after the mains start; null when it is hidden.
   const [soundTimeMs, setSoundTimeMs] = useState<number | null>(null)
   const [repeatPulses, setRepeatPulses] = useState(true)
+  // Snap dragged things to the grid: on, every 1 m, when the app opens. A screen setting, not saved in the plan.
+  const [snapOn, setSnapOn] = useState(true)
+  const [snapStepM, setSnapStepM] = useState(DEFAULT_SNAP_STEP_M)
 
   // Autosave every change.
   useEffect(() => savePlanLocally(state), [state])
@@ -160,6 +165,7 @@ function App() {
             <label className="map-toggle">
               <input type="checkbox" checked={showMap} onChange={(e) => setShowMap(e.target.checked)} /> Show loudness map
             </label>
+            <SnapControls on={snapOn} setOn={setSnapOn} stepM={snapStepM} setStepM={setSnapStepM} />
             <SoundControls
               timeMs={soundTimeMs}
               setTimeMs={setSoundTimeMs}
@@ -168,7 +174,7 @@ function App() {
               repeat={repeatPulses}
               setRepeat={setRepeatPulses}
             />
-            <RoomView state={state} dispatch={dispatch} map={map} coverage={coverage} best={best} rings={rings} onPointerAt={setPointer} />
+            <RoomView state={state} dispatch={dispatch} map={map} coverage={coverage} best={best} rings={rings} snapStepM={snapOn ? snapStepM : null} onPointerAt={setPointer} />
             {map && (
               <MapLegend
                 map={map}

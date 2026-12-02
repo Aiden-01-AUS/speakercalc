@@ -1127,3 +1127,22 @@ details.listen-for ul {
     display: none;
   }
 }
+
+/* Snap to grid */
+.snap-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+}
+
+.snap-controls .hint {
+  margin: 0;
+}
+
+.snap-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.95rem;
+}

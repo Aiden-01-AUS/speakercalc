@@ -5,6 +5,7 @@ import type { Coverage } from '../model/coverage'
 import { bandIndex, type LevelMap } from '../model/levelMap'
 import { modelOf, rectCentre, rectSize, STAGE_CLEARANCE_M, STAGE_ID, type Listener, type PlacedSpeaker, type PlanState } from '../model/room'
 import type { PlanAction } from '../model/roomReducer'
+import { snapToGrid } from '../model/snap'
 import type { SoundRing } from '../model/soundRings'
 import { warningsFor } from '../model/warnings'
 import { m } from './format'
@@ -22,6 +23,8 @@ interface Props {
   rings?: SoundRing[] | null
   /** Told where the pointer is in the room (metres), or null when it leaves. */
   onPointerAt?: (point: Point | null) => void
+  /** Snap dragged speakers and listeners to a grid this many metres apart; null for no snapping. */
+  snapStepM?: number | null
 }
 
 /** Distance a speaker moves per arrow-key press, in metres (Shift: 1 m). */
@@ -35,9 +38,9 @@ function gridStepM(longestSideM: number): number {
   return GRID_STEPS_M.find((step) => longestSideM / step <= 25) ?? 50
 }
 
-/** How far an arrow key moves the selected thing, in metres (Shift: 1 m), or null for other keys. */
-function arrowMove(e: KeyboardEvent): Point | null {
-  const step = e.shiftKey ? 1 : NUDGE_M
+/** How far an arrow key moves the selected thing, in metres (a given step, or else Shift: 1 m), or null for other keys. */
+function arrowMove(e: KeyboardEvent, stepM: number | null = null): Point | null {
+  const step = stepM ?? (e.shiftKey ? 1 : NUDGE_M)
   const moves: Record<string, Point> = {
     ArrowLeft: { x: -step, y: 0 },
     ArrowRight: { x: step, y: 0 },
@@ -60,7 +63,7 @@ type Drag =
  * runs down the screen but ours runs up from the front wall, so every y is
  * drawn at (length − y). That keeps y = 0 at the bottom.
  */
-export function RoomView({ state, dispatch, map = null, coverage = null, best = null, rings = null, onPointerAt }: Props) {
+export function RoomView({ state, dispatch, map = null, coverage = null, best = null, rings = null, onPointerAt, snapStepM = null }: Props) {
   const { widthM, lengthM } = state.room
   const svgRef = useRef<SVGSVGElement>(null)
   const drag = useRef<Drag | null>(null)
@@ -117,7 +120,8 @@ export function RoomView({ state, dispatch, map = null, coverage = null, best = 
     const d = drag.current
     if (!d) return
     if (d.kind === 'item') {
-      dispatch({ type: 'moveItem', id: d.id, position: { x: at.x + d.grabOffset.x, y: at.y + d.grabOffset.y } })
+      // Alt places it freely, just for this drag.
+      dispatch({ type: 'moveItem', id: d.id, position: snapped({ x: at.x + d.grabOffset.x, y: at.y + d.grabOffset.y }, e.altKey) })
     } else if (d.kind === 'stage') {
       dispatch({ type: 'placeStage', centre: { x: at.x + d.grabOffset.x, y: at.y + d.grabOffset.y }, widthM: d.widthM, depthM: d.depthM })
     } else {
@@ -137,12 +141,18 @@ export function RoomView({ state, dispatch, map = null, coverage = null, best = 
     dispatch({ type: 'placeStage', centre: { x: centre.x + move.x, y: centre.y + move.y }, ...rectSize(state.stage) })
   }
 
+  /** A position snapped to the grid, if snapping is on and not turned off for this move. */
+  function snapped(position: Point, free = false): Point {
+    return snapStepM === null || free ? position : snapToGrid(position, snapStepM, state.room, state.stage)
+  }
+
   function onItemKey(e: KeyboardEvent, item: PlacedSpeaker | Listener) {
-    const move = arrowMove(e)
+    // With snapping on, each press moves one grid square.
+    const move = arrowMove(e, snapStepM)
     if (move) {
       e.preventDefault()
       const { x, y } = item.position
-      dispatch({ type: 'moveItem', id: item.id, position: { x: x + move.x, y: y + move.y } })
+      dispatch({ type: 'moveItem', id: item.id, position: snapped({ x: x + move.x, y: y + move.y }) })
     } else if (e.key === 'Delete' || e.key === 'Backspace') {
       e.preventDefault()
       dispatch({ type: 'removeItem', id: item.id })
