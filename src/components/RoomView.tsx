@@ -1,6 +1,6 @@
 import { useRef, type Dispatch, type KeyboardEvent, type PointerEvent } from 'react'
 import type { Point } from '../acoustics/geometry'
-import type { PlacedSpeaker, PlanState } from '../model/room'
+import type { Listener, PlacedSpeaker, PlanState } from '../model/room'
 import type { PlanAction } from '../model/roomReducer'
 
 interface Props {
@@ -47,13 +47,13 @@ export function RoomView({ state, dispatch }: Props) {
     return { x: p.x, y: lengthM - p.y }
   }
 
-  function startDrag(e: PointerEvent<SVGGElement>, speaker: PlacedSpeaker) {
+  function startDrag(e: PointerEvent<SVGGElement>, item: PlacedSpeaker | Listener) {
     const at = pointerToRoom(e)
     if (!at) return
     e.stopPropagation()
     e.currentTarget.setPointerCapture(e.pointerId)
-    drag.current = { id: speaker.id, grabOffset: { x: speaker.position.x - at.x, y: speaker.position.y - at.y } }
-    dispatch({ type: 'select', id: speaker.id })
+    drag.current = { id: item.id, grabOffset: { x: item.position.x - at.x, y: item.position.y - at.y } }
+    dispatch({ type: 'select', id: item.id })
   }
 
   function moveDrag(e: PointerEvent) {
@@ -68,7 +68,7 @@ export function RoomView({ state, dispatch }: Props) {
     drag.current = null
   }
 
-  function onSpeakerKey(e: KeyboardEvent, speaker: PlacedSpeaker) {
+  function onItemKey(e: KeyboardEvent, item: PlacedSpeaker | Listener) {
     const step = e.shiftKey ? 1 : NUDGE_M
     const moves: Record<string, Point> = {
       ArrowLeft: { x: -step, y: 0 },
@@ -79,14 +79,15 @@ export function RoomView({ state, dispatch }: Props) {
     const move = moves[e.key]
     if (move) {
       e.preventDefault()
-      const { x, y } = speaker.position
-      dispatch({ type: 'moveItem', id: speaker.id, position: { x: x + move.x, y: y + move.y } })
+      const { x, y } = item.position
+      dispatch({ type: 'moveItem', id: item.id, position: { x: x + move.x, y: y + move.y } })
     } else if (e.key === 'Delete' || e.key === 'Backspace') {
       e.preventDefault()
-      dispatch({ type: 'removeItem', id: speaker.id })
+      dispatch({ type: 'removeItem', id: item.id })
     }
   }
 
+  const activeListener = state.listeners.find((l) => l.id === state.activeListenerId) ?? null
   const gridXs = range(step, widthM, step)
   const gridYs = range(step, lengthM, step)
   const marker = 0.9 * unit
@@ -141,6 +142,22 @@ export function RoomView({ state, dispatch }: Props) {
         (0, 0)
       </text>
 
+      {/* Lines from the listener being shown to each speaker, with the distance */}
+      {activeListener &&
+        state.speakers.map((s) => {
+          const a = { x: s.position.x, y: svgY(s.position.y) }
+          const b = { x: activeListener.position.x, y: svgY(activeListener.position.y) }
+          const metres = Math.hypot(b.x - a.x, b.y - a.y)
+          return (
+            <g key={`line-${s.id}`} className="sightline" aria-hidden="true">
+              <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} />
+              <text className="label faint" x={(a.x + b.x) / 2} y={(a.y + b.y) / 2 - 0.3 * unit} fontSize={font * 0.75} textAnchor="middle">
+                {formatM(metres)}
+              </text>
+            </g>
+          )
+        })}
+
       {/* Speakers */}
       {state.speakers.map((s) => {
         const cx = s.position.x
@@ -156,7 +173,7 @@ export function RoomView({ state, dispatch }: Props) {
             aria-pressed={selected}
             onPointerDown={(e) => startDrag(e, s)}
             onFocus={() => dispatch({ type: 'select', id: s.id })}
-            onKeyDown={(e) => onSpeakerKey(e, s)}
+            onKeyDown={(e) => onItemKey(e, s)}
           >
             {selected && (
               <rect className="selection" x={cx - marker * 1.1} y={cy - marker * 1.1} width={marker * 2.2} height={marker * 2.2} />
@@ -174,6 +191,33 @@ export function RoomView({ state, dispatch }: Props) {
             </text>
             <text className="label faint" x={cx} y={cy + marker * 1.6} fontSize={font * 0.75} textAnchor="middle">
               {state.models.find((m) => m.id === s.modelId)?.model ?? '?'}, {Math.round(s.powerW)} W
+            </text>
+          </g>
+        )
+      })}
+
+      {/* Listeners */}
+      {state.listeners.map((l) => {
+        const cx = l.position.x
+        const cy = svgY(l.position.y)
+        const selected = l.id === state.selectedId
+        const shown = l.id === state.activeListenerId
+        return (
+          <g
+            key={l.id}
+            className={`listener${selected ? ' selected' : ''}${shown ? ' shown' : ''}`}
+            tabIndex={0}
+            role="button"
+            aria-label={`${l.name}, listener, ${formatM(l.position.x)} across, ${formatM(l.position.y)} from the stage. Arrow keys move it, Delete removes it.`}
+            aria-pressed={selected}
+            onPointerDown={(e) => startDrag(e, l)}
+            onFocus={() => dispatch({ type: 'select', id: l.id })}
+            onKeyDown={(e) => onItemKey(e, l)}
+          >
+            {selected && <circle className="selection" cx={cx} cy={cy} r={marker * 1.1} />}
+            <circle className="mark" cx={cx} cy={cy} r={marker / 2} />
+            <text className="label name" x={cx} y={cy - marker * 1.3} fontSize={font} textAnchor="middle">
+              {l.name}
             </text>
           </g>
         )

@@ -1,0 +1,120 @@
+import { describe, expect, it } from 'vitest'
+import handCalculations from '../acoustics/hand-calculations.json'
+import type { Point } from '../acoustics/geometry'
+import { initialPlanState, type Listener, type PlacedSpeaker, type PlanState, type SpeakerRole } from './room'
+import { delaysAtListener, levelsAtListener } from './results'
+import type { SpeakerModel } from './speakerLibrary'
+
+/**
+ * These set up the hand-calculation exercises as rooms, the same way a
+ * user would on screen, and check the results against hand-calculations.json.
+ */
+
+interface HandCase {
+  id: string
+  inputs: Record<string, number>
+  expected: Record<string, number>
+}
+const data = handCalculations as unknown as { tolerance: { db: number; ms: number }; cases: HandCase[] }
+const getCase = (id: string) => data.cases.find((c) => c.id === id)!
+
+function model(sensitivityDb: number): SpeakerModel {
+  return {
+    id: 'm',
+    manufacturer: 'Test',
+    model: 'T',
+    description: '',
+    sensitivityDb,
+    powerContinuousW: 1000,
+    maxSplDb: 150,
+    impedanceOhms: 8,
+    coverageHorizontalDeg: 90,
+    coverageVerticalDeg: 60,
+  }
+}
+
+function speaker(id: string, role: SpeakerRole, position: Point, powerW = 100): PlacedSpeaker {
+  return { id, name: id, role, position, modelId: 'm', powerW }
+}
+
+const listener: Listener = { id: 'l', name: 'Listener A', position: { x: 10, y: 30 } }
+
+function plan(speakers: PlacedSpeaker[], changes: Partial<PlanState> = {}): PlanState {
+  return { ...initialPlanState, models: [model(97)], speakers, listeners: [listener], ...changes }
+}
+
+describe('levels at a listener', () => {
+  it('matches exercise 1 with one speaker 8 m away', () => {
+    const c = getCase('exercise-1')
+    const state = plan([speaker('main', 'main', { x: 10, y: 30 - c.inputs.distanceM }, c.inputs.powerW)], {
+      models: [model(c.inputs.sensitivityDb)],
+    })
+    const result = levelsAtListener(state, listener)
+    expect(result.rows[0].distanceM).toBeCloseTo(c.inputs.distanceM, 9)
+    expect(Math.abs(result.totalDb! - c.expected.splDb)).toBeLessThanOrEqual(data.tolerance.db)
+  })
+
+  it('combines two equal speakers like exercise 3a', () => {
+    // Exercise 3a: two equal levels combined. Two identical speakers the same
+    // distance away should lift the total by the same amount above one.
+    const c = getCase('exercise-3a')
+    const [oneSpeakerDb] = c.inputs.levelsDb as unknown as number[]
+    const expectedRiseDb = c.expected.totalDb - oneSpeakerDb
+
+    const state = plan([speaker('a', 'main', { x: 2, y: 30 }), speaker('b', 'main', { x: 18, y: 30 })])
+    const { rows, totalDb } = levelsAtListener(state, listener)
+    expect(rows[0].splDb).toBeCloseTo(rows[1].splDb!, 9)
+    expect(Math.abs(totalDb! - rows[0].splDb! - expectedRiseDb)).toBeLessThanOrEqual(data.tolerance.db)
+  })
+
+  it('leaves out a speaker at 0 W and shows no total when nothing is on', () => {
+    const state = plan([speaker('a', 'main', { x: 10, y: 22 }, 0)])
+    const { rows, totalDb } = levelsAtListener(state, listener)
+    expect(rows[0].splDb).toBeNull()
+    expect(totalDb).toBeNull()
+  })
+})
+
+describe('delays at a listener', () => {
+  // Exercise 4: main 20 m from the listener, delay 5 m.
+  const exercise = (temperatureC: number) =>
+    plan([speaker('main', 'main', { x: 10, y: 10 }), speaker('delay', 'delay', { x: 10, y: 25 })], { temperatureC, offsetMs: 15 })
+
+  it.each([
+    ['exercise-4', 20],
+    ['exercise-5', 35],
+  ])('matches %s', (id, temperatureC) => {
+    const c = getCase(id)
+    expect(c.inputs.temperatureC).toBe(temperatureC)
+    const { delays } = delaysAtListener(exercise(temperatureC), listener)
+    expect(delays[0].mainDistanceM).toBeCloseTo(c.inputs.mainDistanceM, 9)
+    expect(delays[0].delayDistanceM).toBeCloseTo(c.inputs.delayDistanceM, 9)
+    expect(Math.abs(delays[0].delayMs - c.expected.delayMs)).toBeLessThanOrEqual(data.tolerance.ms)
+  })
+
+  it('shows its working: gap plus offset is the delay', () => {
+    const d = delaysAtListener(exercise(20), listener).delays[0]
+    expect(d.arrivalGapMs + d.offsetMs).toBeCloseTo(d.delayMs, 9)
+  })
+
+  it('lines up with the main speaker nearest the listener', () => {
+    const state = plan([
+      speaker('far main', 'main', { x: 0, y: 0 }),
+      speaker('near main', 'main', { x: 10, y: 10 }),
+      speaker('delay', 'delay', { x: 10, y: 25 }),
+    ])
+    expect(delaysAtListener(state, listener).delays[0].mainSpeaker.id).toBe('near main')
+  })
+
+  it('needs a main speaker', () => {
+    const state = plan([speaker('delay', 'delay', { x: 10, y: 25 })])
+    expect(delaysAtListener(state, listener).problem).toMatch(/main speaker/)
+  })
+
+  it('flags a delay speaker that is too far away', () => {
+    const state = plan([speaker('main', 'main', { x: 10, y: 28 }), speaker('delay', 'delay', { x: 10, y: 0 })])
+    const d = delaysAtListener(state, listener).delays[0]
+    expect(d.delayMs).toBe(0)
+    expect(d.clamped).toBe(true)
+  })
+})

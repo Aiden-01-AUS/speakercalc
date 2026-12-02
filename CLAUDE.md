@@ -79,6 +79,9 @@ here, propose it and wait for approval first (see "How we work").
   negative: if the formula gives less than 0 ms, use 0 ms and flag it, so
   the screen can warn that the delay speaker is too far from the listener
   compared with the main speakers.
+  The main distance is to the main speaker **nearest** the listener (its
+  sound arrives first). There is one offset for the whole room. Limits:
+  air temperature −20 to 50 °C, offset 0 to 50 ms.
 - **Amplifier power for a target SPL:**
   `power = 10 ^ ((target SPL + headroom − sensitivity + 20 × log10(distance)) ÷ 10)`.
   Default headroom is **10 dB**, which the user can change. Headroom 0

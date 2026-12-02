@@ -1,4 +1,5 @@
 import example from '../../data/speakers.example.json'
+import { DEFAULT_OFFSET_MS, DEFAULT_TEMPERATURE_C } from '../acoustics/acoustics'
 import type { Point, RoomSize } from '../acoustics/geometry'
 import { parseSpeakerLibrary, type SpeakerModel } from './speakerLibrary'
 
@@ -44,13 +45,37 @@ export interface PlacedSpeaker {
   powerW: number
 }
 
+/** A listening position: where a person stands or sits. */
+export interface Listener {
+  id: string
+  name: string
+  /** Position in metres from the bottom-left corner. The stage is at y = 0. */
+  position: Point
+}
+
+/** Air temperature limits the user can set, in °C. */
+export const MIN_TEMPERATURE_C = -20
+export const MAX_TEMPERATURE_C = 50
+
+/** Precedence offset limits the user can set, in ms. */
+export const MIN_OFFSET_MS = 0
+export const MAX_OFFSET_MS = 50
+
 export interface PlanState {
   room: RoomSize
   /** The speaker library: every model a placed speaker can use. */
   models: SpeakerModel[]
   speakers: PlacedSpeaker[]
+  listeners: Listener[]
+  /** The selected speaker or listener, if any. */
   selectedId: string | null
-  /** Used to give each new speaker a unique id. */
+  /** The listener whose results are shown: the last one selected. */
+  activeListenerId: string | null
+  /** Air temperature for the whole room, in °C. */
+  temperatureC: number
+  /** Precedence offset added to every delay speaker, in ms. */
+  offsetMs: number
+  /** Used to give each new speaker or listener a unique id. */
   nextId: number
 }
 
@@ -61,8 +86,28 @@ export const initialPlanState: PlanState = {
   room: { widthM: DEFAULT_ROOM_WIDTH_M, lengthM: DEFAULT_ROOM_LENGTH_M },
   models: EXAMPLE_MODELS,
   speakers: [],
+  listeners: [],
   selectedId: null,
+  activeListenerId: null,
+  temperatureC: DEFAULT_TEMPERATURE_C,
+  offsetMs: DEFAULT_OFFSET_MS,
   nextId: 1,
+}
+
+/** Why a temperature is not allowed, or null if it is fine. */
+export function temperatureProblem(temperatureC: number): string | null {
+  if (!Number.isFinite(temperatureC) || temperatureC < MIN_TEMPERATURE_C || temperatureC > MAX_TEMPERATURE_C) {
+    return `Air temperature must be between ${MIN_TEMPERATURE_C} and ${MAX_TEMPERATURE_C} °C.`
+  }
+  return null
+}
+
+/** Why a precedence offset is not allowed, or null if it is fine. */
+export function offsetProblem(offsetMs: number): string | null {
+  if (!Number.isFinite(offsetMs) || offsetMs < MIN_OFFSET_MS || offsetMs > MAX_OFFSET_MS) {
+    return `The offset must be between ${MIN_OFFSET_MS} and ${MAX_OFFSET_MS} ms.`
+  }
+  return null
 }
 
 /**

@@ -77,8 +77,17 @@ export interface DelayResult {
  * (main distance − delay distance) ÷ c × 1000 + offset, never below 0.
  */
 export function delayTime({ mainDistanceM, delayDistanceM, temperatureC, offsetMs }: DelayInputs): DelayResult {
-  const raw = ((mainDistanceM - delayDistanceM) / speedOfSound(temperatureC)) * 1000 + offsetMs
+  const raw = arrivalGapMs(mainDistanceM, delayDistanceM, temperatureC) + offsetMs
   return raw < 0 ? { delayMs: 0, clamped: true } : { delayMs: raw, clamped: false }
+}
+
+/**
+ * How much later the main speakers' sound arrives than the delay speaker's,
+ * in ms, before the offset: (main distance − delay distance) ÷ c × 1000.
+ * Negative when the delay speaker is the further one.
+ */
+export function arrivalGapMs(mainDistanceM: number, delayDistanceM: number, temperatureC: number): number {
+  return ((mainDistanceM - delayDistanceM) / speedOfSound(temperatureC)) * 1000
 }
 
 export interface PowerInputs {

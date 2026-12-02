@@ -3,6 +3,7 @@ import handCalculations from './hand-calculations.json'
 import {
   TWICE_AS_LOUD_DB,
   amplifierPowerW,
+  arrivalGapMs,
   combineLevelsDb,
   delayTime,
   powerForLevelIncreaseW,
@@ -161,6 +162,12 @@ describe('delay time', () => {
     const c4 = delayFor(getCase('exercise-4')).delayMs
     const c5 = delayFor(getCase('exercise-5')).delayMs
     expect(c5).toBeLessThan(c4)
+  })
+
+  it('is the arrival gap plus the offset', () => {
+    const c = getCase('exercise-4')
+    const gap = arrivalGapMs(input(c, 'mainDistanceM'), input(c, 'delayDistanceM'), input(c, 'temperatureC'))
+    expectWithin(gap + input(c, 'offsetMs'), expected(c, 'delayMs'), tol.ms)
   })
 
   it('is never negative, and flags when it had to be clamped', () => {

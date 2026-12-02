@@ -1,7 +1,10 @@
-import { useReducer } from 'react'
-import { Plus, Ruler, Speaker } from 'lucide-react'
-import { initialPlanState } from './model/room'
+import { useReducer, useState } from 'react'
+import { Plus, Ruler, Speaker, User } from 'lucide-react'
+import { initialPlanState, temperatureProblem } from './model/room'
 import { planReducer } from './model/roomReducer'
+import { ListenerPanel } from './components/ListenerPanel'
+import { NumberField } from './components/NumberField'
+import { ResultsPanel } from './components/ResultsPanel'
 import { RoomSizeInputs } from './components/RoomSizeInputs'
 import { RoomView } from './components/RoomView'
 import { SpeakerLibraryPanel } from './components/SpeakerLibraryPanel'
@@ -9,7 +12,10 @@ import { SpeakerPanel } from './components/SpeakerPanel'
 
 function App() {
   const [state, dispatch] = useReducer(planReducer, initialPlanState)
-  const selected = state.speakers.find((s) => s.id === state.selectedId) ?? null
+  const [temperatureError, setTemperatureError] = useState<string | null>(null)
+  const selectedSpeaker = state.speakers.find((s) => s.id === state.selectedId) ?? null
+  const selectedListener = state.listeners.find((l) => l.id === state.selectedId) ?? null
+  const items = [...state.speakers, ...state.listeners]
 
   return (
     <>
@@ -17,39 +23,47 @@ function App() {
         <h1>
           <Speaker size={24} aria-hidden="true" /> Speaker Planner
         </h1>
-        <button type="button" className="primary" onClick={() => dispatch({ type: 'addSpeaker' })}>
-          <Plus size={18} aria-hidden="true" /> Add speaker
-        </button>
+        <div className="toolbar-actions">
+          <button type="button" className="primary" onClick={() => dispatch({ type: 'addSpeaker' })}>
+            <Plus size={18} aria-hidden="true" /> Add speaker
+          </button>
+          <button type="button" onClick={() => dispatch({ type: 'addListener' })}>
+            <User size={18} aria-hidden="true" /> Add listener
+          </button>
+        </div>
       </header>
 
       <main className="layout">
         <aside className="side">
-          {selected ? (
-            <SpeakerPanel speaker={selected} models={state.models} dispatch={dispatch} />
+          {selectedSpeaker ? (
+            <SpeakerPanel speaker={selectedSpeaker} models={state.models} dispatch={dispatch} />
+          ) : selectedListener ? (
+            <ListenerPanel listener={selectedListener} dispatch={dispatch} />
           ) : (
             <section className="card" aria-labelledby="selected-heading">
               <h2 id="selected-heading">Nothing selected</h2>
               <p className="hint">
-                Press <strong>Add speaker</strong>, then drag it into place. Click a speaker to change it.
+                Press <strong>Add speaker</strong> or <strong>Add listener</strong>, then drag it into place. Click anything in the room to
+                change it.
               </p>
             </section>
           )}
-          {state.speakers.length > 0 && (
+          {items.length > 0 && (
             <section className="card" aria-labelledby="list-heading">
-              <h2 id="list-heading">Speakers ({state.speakers.length})</h2>
+              <h2 id="list-heading">In the room ({items.length})</h2>
               <ul className="speaker-list">
-                {state.speakers.map((s) => (
-                  <li key={s.id}>
+                {items.map((item) => (
+                  <li key={item.id}>
                     <button
                       type="button"
-                      className={s.id === state.selectedId ? 'current' : ''}
-                      aria-pressed={s.id === state.selectedId}
-                      onClick={() => dispatch({ type: 'select', id: s.id })}
+                      className={item.id === state.selectedId ? 'current' : ''}
+                      aria-pressed={item.id === state.selectedId}
+                      onClick={() => dispatch({ type: 'select', id: item.id })}
                     >
-                      <span className={`swatch ${s.role}`} aria-hidden="true" />
-                      {s.name}
+                      <span className={`swatch ${'role' in item ? item.role : 'listener'}`} aria-hidden="true" />
+                      {item.name}
                       <span className="where">
-                        {s.position.x.toFixed(2)}, {s.position.y.toFixed(2)} m
+                        {item.position.x.toFixed(2)}, {item.position.y.toFixed(2)} m
                       </span>
                     </button>
                   </li>
@@ -65,7 +79,27 @@ function App() {
             <h2 id="room-heading">
               <Ruler size={18} aria-hidden="true" /> Room
             </h2>
-            <RoomSizeInputs room={state.room} dispatch={dispatch} />
+            <div className="room-settings">
+              <RoomSizeInputs room={state.room} dispatch={dispatch} />
+              <div className="temperature">
+                <NumberField
+                  label="Air temp (°C)"
+                  value={state.temperatureC}
+                  step={1}
+                  decimals={1}
+                  onCommit={(temperatureC) => {
+                    const why = temperatureProblem(temperatureC)
+                    setTemperatureError(why)
+                    if (why === null) dispatch({ type: 'setTemperature', temperatureC })
+                  }}
+                />
+              </div>
+              {temperatureError && (
+                <p className="problem" role="alert">
+                  {temperatureError}
+                </p>
+              )}
+            </div>
           </div>
           <RoomView state={state} dispatch={dispatch} />
           <ul className="legend">
@@ -75,9 +109,14 @@ function App() {
             <li>
               <span className="swatch delay" aria-hidden="true" /> Delay speaker (triangle)
             </li>
-            <li>Drag a speaker to move it. It stops at the walls.</li>
+            <li>
+              <span className="swatch listener" aria-hidden="true" /> Listener (circle)
+            </li>
+            <li>Drag to move. Things stop at the walls.</li>
           </ul>
         </section>
+
+        <ResultsPanel state={state} dispatch={dispatch} />
       </main>
     </>
   )

@@ -131,3 +131,49 @@ describe('speaker models and power', () => {
     expect(planReducer(empty, add)).toBe(empty)
   })
 })
+
+describe('listeners and delay settings', () => {
+  const addListener: PlanAction = { type: 'addListener' }
+
+  it('adds listeners named A, B, ... three quarters down the room, and shows the newest', () => {
+    const state = run(addListener, addListener)
+    expect(state.listeners.map((l) => [l.name, l.position])).toEqual([
+      ['Listener A', { x: 10, y: 30 }],
+      ['Listener B', { x: 12, y: 30 }],
+    ])
+    expect(state.activeListenerId).toBe(state.listeners[1].id)
+  })
+
+  it('moves and renames a listener the same way as a speaker, and keeps it inside', () => {
+    let state = run(addListener)
+    const id = state.listeners[0].id
+    state = planReducer(state, { type: 'moveItem', id, position: { x: 50, y: 5 } })
+    state = planReducer(state, { type: 'renameItem', id, name: 'Front of house' })
+    expect(state.listeners[0]).toMatchObject({ name: 'Front of house', position: { x: 20, y: 5 } })
+  })
+
+  it('keeps showing the last selected listener while a speaker is selected', () => {
+    let state = run(addListener, add)
+    expect(state.selectedId).toBe(state.speakers[0].id)
+    expect(state.activeListenerId).toBe(state.listeners[0].id)
+    state = planReducer(state, { type: 'select', id: state.listeners[0].id })
+    expect(state.selectedId).toBe(state.listeners[0].id)
+  })
+
+  it('switches to another listener when the shown one is removed', () => {
+    let state = run(addListener, addListener)
+    state = planReducer(state, { type: 'removeItem', id: state.listeners[1].id })
+    expect(state.activeListenerId).toBe(state.listeners[0].id)
+    state = planReducer(state, { type: 'removeItem', id: state.listeners[0].id })
+    expect(state.activeListenerId).toBeNull()
+  })
+
+  it('starts at 20 °C and 15 ms, and refuses values outside the limits', () => {
+    expect(initialPlanState.temperatureC).toBe(20)
+    expect(initialPlanState.offsetMs).toBe(15)
+    const state = run({ type: 'setTemperature', temperatureC: 35 }, { type: 'setOffset', offsetMs: 10 })
+    expect([state.temperatureC, state.offsetMs]).toEqual([35, 10])
+    expect(planReducer(state, { type: 'setTemperature', temperatureC: 80 })).toBe(state)
+    expect(planReducer(state, { type: 'setOffset', offsetMs: -1 })).toBe(state)
+  })
+})

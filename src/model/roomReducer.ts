@@ -1,5 +1,15 @@
 import { clampToRoom, type Point } from '../acoustics/geometry'
-import { MAX_POWER_W, roomSizeProblem, startingPowerW, type PlacedSpeaker, type PlanState, type SpeakerRole } from './room'
+import {
+  MAX_POWER_W,
+  offsetProblem,
+  roomSizeProblem,
+  startingPowerW,
+  temperatureProblem,
+  type Listener,
+  type PlacedSpeaker,
+  type PlanState,
+  type SpeakerRole,
+} from './room'
 import { mergeLibrary, type SpeakerModel } from './speakerLibrary'
 
 /**
@@ -18,6 +28,9 @@ export type PlanAction =
   | { type: 'importModels'; models: SpeakerModel[] }
   | { type: 'setModel'; id: string; modelId: string }
   | { type: 'setPower'; id: string; powerW: number }
+  | { type: 'addListener' }
+  | { type: 'setTemperature'; temperatureC: number }
+  | { type: 'setOffset'; offsetMs: number }
 
 /** How many main speakers "Add speaker" makes before it switches to delays. */
 const MAINS_BEFORE_DELAYS = 2
@@ -61,8 +74,26 @@ function startingModel(models: readonly SpeakerModel[], role: SpeakerRole): Spea
   return models.length === 0 ? undefined : models.reduce(better)
 }
 
+/** "Listener A", "Listener B", ... "Listener Z", then "Listener 27" and on. */
+function nextListenerName(listeners: readonly Listener[]): string {
+  const used = new Set(listeners.map((l) => l.name))
+  for (let n = 0; ; n++) {
+    const name = `Listener ${n < 26 ? String.fromCharCode(65 + n) : n + 1}`
+    if (!used.has(name)) return name
+  }
+}
+
 function updateSpeaker(state: PlanState, id: string, change: (s: PlacedSpeaker) => PlacedSpeaker): PlanState {
   return { ...state, speakers: state.speakers.map((s) => (s.id === id ? change(s) : s)) }
+}
+
+/** Change a speaker or a listener, whichever has this id. */
+function updateItem<T extends PlacedSpeaker | Listener>(state: PlanState, id: string, change: (item: T) => T): PlanState {
+  return {
+    ...state,
+    speakers: state.speakers.map((s) => (s.id === id ? change(s as T) : s)) as PlacedSpeaker[],
+    listeners: state.listeners.map((l) => (l.id === id ? change(l as T) : l)) as Listener[],
+  }
 }
 
 export function planReducer(state: PlanState, action: PlanAction): PlanState {
@@ -84,7 +115,7 @@ export function planReducer(state: PlanState, action: PlanAction): PlanState {
     }
 
     case 'moveItem':
-      return updateSpeaker(state, action.id, (s) => ({ ...s, position: clampToRoom(action.position, state.room) }))
+      return updateItem(state, action.id, (item) => ({ ...item, position: clampToRoom(action.position, state.room) }))
 
     case 'setRole':
       return updateSpeaker(state, action.id, (s) => {
@@ -98,18 +129,48 @@ export function planReducer(state: PlanState, action: PlanAction): PlanState {
     case 'renameItem': {
       const name = action.name.trim()
       if (name === '') return state
-      return updateSpeaker(state, action.id, (s) => ({ ...s, name }))
+      return updateItem(state, action.id, (item) => ({ ...item, name }))
     }
 
-    case 'removeItem':
+    case 'removeItem': {
+      const listeners = state.listeners.filter((l) => l.id !== action.id)
+      const activeGone = state.activeListenerId === action.id
       return {
         ...state,
         speakers: state.speakers.filter((s) => s.id !== action.id),
+        listeners,
         selectedId: state.selectedId === action.id ? null : state.selectedId,
+        // If the active listener goes, show the last one left instead.
+        activeListenerId: activeGone ? (listeners.at(-1)?.id ?? null) : state.activeListenerId,
       }
+    }
 
-    case 'select':
-      return { ...state, selectedId: action.id }
+    case 'select': {
+      const isListener = state.listeners.some((l) => l.id === action.id)
+      return { ...state, selectedId: action.id, activeListenerId: isListener ? action.id : state.activeListenerId }
+    }
+
+    case 'addListener': {
+      const { widthM, lengthM } = state.room
+      // Three quarters of the way down the room, stepped 2 m across so they don't overlap.
+      const position = clampToRoom({ x: widthM / 2 + state.listeners.length * 2, y: lengthM * 0.75 }, state.room)
+      const listener: Listener = { id: `listener-${state.nextId}`, name: nextListenerName(state.listeners), position }
+      return {
+        ...state,
+        listeners: [...state.listeners, listener],
+        selectedId: listener.id,
+        activeListenerId: listener.id,
+        nextId: state.nextId + 1,
+      }
+    }
+
+    case 'setTemperature':
+      if (temperatureProblem(action.temperatureC) !== null) return state
+      return { ...state, temperatureC: action.temperatureC }
+
+    case 'setOffset':
+      if (offsetProblem(action.offsetMs) !== null) return state
+      return { ...state, offsetMs: action.offsetMs }
 
     case 'importModels':
       return { ...state, models: mergeLibrary(state.models, action.models) }
@@ -125,9 +186,10 @@ export function planReducer(state: PlanState, action: PlanAction): PlanState {
     case 'resizeRoom': {
       if (roomSizeProblem(action.widthM, action.lengthM) !== null) return state
       const room = { widthM: action.widthM, lengthM: action.lengthM }
-      // A smaller room pulls any speaker that is now outside back to the nearest wall.
+      // A smaller room pulls anything that is now outside back to the nearest wall.
       const speakers = state.speakers.map((s) => ({ ...s, position: clampToRoom(s.position, room) }))
-      return { ...state, room, speakers }
+      const listeners = state.listeners.map((l) => ({ ...l, position: clampToRoom(l.position, room) }))
+      return { ...state, room, speakers, listeners }
     }
   }
 }
