@@ -61,14 +61,14 @@ interface PositionProps {
   dispatch: Dispatch<PlanAction>
 }
 
-/** Exact position boxes for a speaker or listener, in metres: across, from the stage, and height. */
+/** Exact position boxes for a speaker or listener, in metres: across, along, and height. */
 export function PositionFields({ id, x, y, heightM, heightLabel, dispatch }: PositionProps) {
   const [problem, setProblem] = useState<string | null>(null)
   return (
     <>
       <div className="pair">
         <NumberField label="Across, x (m)" value={x} onCommit={(nx) => dispatch({ type: 'moveItem', id, position: { x: nx, y } })} />
-        <NumberField label="From stage, y (m)" value={y} onCommit={(ny) => dispatch({ type: 'moveItem', id, position: { x, y: ny } })} />
+        <NumberField label="Along, y (m)" value={y} onCommit={(ny) => dispatch({ type: 'moveItem', id, position: { x, y: ny } })} />
       </div>
       <NumberField
         label={heightLabel}
@@ -114,8 +114,8 @@ function RoleField({ role, onChange }: { role: SpeakerRole; onChange: (role: Spe
     <div className="field">
       <label htmlFor={id}>Role</label>
       <select id={id} value={role} onChange={(e) => onChange(e.target.value as SpeakerRole)}>
-        <option value="main">Main (by the stage)</option>
-        <option value="delay">Delay (down the room)</option>
+        <option value="main">Main (at the stage)</option>
+        <option value="delay">Delay (out in the audience)</option>
       </select>
     </div>
   )

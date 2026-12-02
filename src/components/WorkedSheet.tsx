@@ -34,7 +34,8 @@ const ASSUMPTIONS = [
   'Distances under 1 m are treated as 1 m. A speaker at 0 W makes no sound.',
   'Levels from several speakers add as powers (the sounds arrive at slightly different times), not as perfectly in-step waves.',
   'Each delay is lined up with the main speaker nearest that listener. One precedence offset is used for the whole room.',
-  'Coverage is scored at the centre of each grid square in the audience area, at a seated ear height of 1.2 m. Even means a spread of 6 dB or less, Fair up to 10 dB, Uneven more than 10 dB.',
+  'Spots on the stage or within 3 m of its edge are not seats: coverage and best delays leave them out.',
+  'Coverage is scored at the centre of each grid square in the audience area that is a seat, at a seated ear height of 1.2 m. Even means a spread of 6 dB or less, Fair up to 10 dB, Uneven more than 10 dB.',
   `Best delay: for each delay speaker, the seats it covers are the grid spots (in the audience area, or the whole room if none is marked) where it is the loudest single speaker, at a seated ear height of 1.2 m. It is set for the covered seat that needs the most delay, so it is never heard before the main at any seat it covers. Arriving more than ${ECHO_LIMIT_MS} ms after the main is flagged as an echo risk.`,
   'Speaker figures come from the speaker library. The built-in Example Audio models are made up, not real products.',
 ]
@@ -53,7 +54,8 @@ export function WorkedSheet({ state, map = null, coverage = null, best = null }:
       <header>
         <h1>Speaker plan: worked sheet</h1>
         <p>
-          Printed {today}. Room {m(state.room.widthM)} wide × {m(state.room.lengthM)} long, stage at the bottom (y = 0). Air temperature{' '}
+          Printed {today}. Room {m(state.room.widthM)} wide × {m(state.room.lengthM)} long, stage from x {m(state.stage.x1)} to {m(state.stage.x2)} and y {m(state.stage.y1)} to{' '}
+          {m(state.stage.y2)}. Air temperature{' '}
           {state.temperatureC.toFixed(1)} °C. Precedence offset {ms(state.offsetMs)}.
         </p>
       </header>
@@ -133,7 +135,7 @@ export function WorkedSheet({ state, map = null, coverage = null, best = null }:
         return (
           <section key={listener.id} className="sheet-listener">
             <h2>
-              {listener.name}, at {m(listener.position.x)} across, {m(listener.position.y)} from the stage, ears {m(listener.heightM)} up
+              {listener.name}, at {m(listener.position.x)} across, {m(listener.position.y)} along, ears {m(listener.heightM)} up
             </h2>
 
             <h3>Level from each speaker</h3>
@@ -236,7 +238,7 @@ export function WorkedSheet({ state, map = null, coverage = null, best = null }:
           <h2>Coverage of the audience area</h2>
           <p>
             Area: x {m(state.audienceArea.x1)} to {m(state.audienceArea.x2)}, y {m(state.audienceArea.y1)} to {m(state.audienceArea.y2)}.
-            {coverage && ` Checked at the centre of every ${coverage.stepM} m square (${coverage.samples} spots), ear height 1.2 m.`}
+            {coverage && ` Checked at the centre of every ${coverage.stepM} m square (${coverage.samples} seats), ear height 1.2 m. Spots on or within 3 m of the stage are not seats.`}
           </p>
           {coverage ? (
             <ol className="steps">

@@ -1,6 +1,6 @@
 import { useRef, type Dispatch, type KeyboardEvent, type PointerEvent } from 'react'
 import type { Point } from '../acoustics/geometry'
-import type { Listener, PlacedSpeaker, PlanState } from '../model/room'
+import { STAGE_CLEARANCE_M, type Listener, type PlacedSpeaker, type PlanState, type Rect } from '../model/room'
 import type { PlanAction } from '../model/roomReducer'
 import { speakerWarnings } from '../model/warnings'
 import { bandIndex, type LevelMap } from '../model/levelMap'
@@ -35,8 +35,8 @@ const NUDGE_M = 0.1
  * The room seen from above, drawn to scale.
  *
  * One SVG unit is one metre, so the browser does all the scaling. SVG's y
- * runs down the screen but ours runs up from the stage, so every y is
- * drawn at (length − y). That keeps the stage (y = 0) at the bottom.
+ * runs down the screen but ours runs up from the front wall, so every y is
+ * drawn at (length − y). That keeps y = 0 at the bottom.
  */
 export function RoomView({ state, dispatch, map = null, coverage = null, best = null, onPointerAt }: Props) {
   const { widthM, lengthM } = state.room
@@ -46,7 +46,6 @@ export function RoomView({ state, dispatch, map = null, coverage = null, best = 
   // Sizes that scale with the room, so labels stay readable in any room.
   const unit = Math.max(widthM, lengthM) / 40
   const margin = 3.5 * unit
-  const stageDepth = 2 * unit
   const step = gridStepM(Math.max(widthM, lengthM))
 
   const svgY = (yM: number) => lengthM - yM
@@ -113,15 +112,20 @@ export function RoomView({ state, dispatch, map = null, coverage = null, best = 
     <svg
       ref={svgRef}
       className={`room${map ? ' with-map' : ''}`}
-      viewBox={`${-margin} ${-margin} ${widthM + 2 * margin} ${lengthM + 2 * margin + stageDepth}`}
+      viewBox={`${-margin} ${-margin} ${widthM + 2 * margin} ${lengthM + 2 * margin}`}
       role="group"
-      aria-label={`Room, ${widthM.toFixed(2)} m wide and ${lengthM.toFixed(2)} m long, stage at the bottom`}
+      aria-label={`Room, ${widthM.toFixed(2)} m wide and ${lengthM.toFixed(2)} m long, stage from ${formatM(state.stage.x1)} to ${formatM(state.stage.x2)} across and ${formatM(state.stage.y1)} to ${formatM(state.stage.y2)} along`}
       onPointerMove={moveDrag}
       onPointerUp={endDrag}
       onPointerCancel={endDrag}
       onPointerLeave={() => onPointerAt?.(null)}
       onPointerDown={() => dispatch({ type: 'select', id: null })}
     >
+      <defs>
+        <clipPath id="room-clip">
+          <rect x={0} y={0} width={widthM} height={lengthM} />
+        </clipPath>
+      </defs>
       {/* Floor and grid */}
       <rect className="floor" x={0} y={0} width={widthM} height={lengthM} />
       {map && map.topDb !== null && (
@@ -147,9 +151,22 @@ export function RoomView({ state, dispatch, map = null, coverage = null, best = 
       ))}
       <rect className="walls" x={0} y={0} width={widthM} height={lengthM} />
 
-      {/* Stage along y = 0, just outside the bottom wall */}
-      <rect className="stage" x={0} y={lengthM + 0.3 * unit} width={widthM} height={stageDepth} />
-      <text className="label" x={widthM / 2} y={lengthM + 0.3 * unit + stageDepth / 2} fontSize={font} dominantBaseline="middle" textAnchor="middle">
+      {/* Stage: a block on the floor plan */}
+      <rect
+        className="stage"
+        x={state.stage.x1}
+        y={svgY(state.stage.y2)}
+        width={state.stage.x2 - state.stage.x1}
+        height={state.stage.y2 - state.stage.y1}
+      />
+      <text
+        className="label stage-label"
+        x={(state.stage.x1 + state.stage.x2) / 2}
+        y={svgY((state.stage.y1 + state.stage.y2) / 2)}
+        fontSize={font}
+        dominantBaseline="middle"
+        textAnchor="middle"
+      >
         Stage
       </text>
 
@@ -167,12 +184,26 @@ export function RoomView({ state, dispatch, map = null, coverage = null, best = 
       >
         {formatM(lengthM)} long
       </text>
-      <text className="label faint" x={widthM} y={lengthM + stageDepth + 1.3 * unit} fontSize={font * 0.8} textAnchor="end">
+      <text className="label faint" x={widthM} y={lengthM + 1.3 * unit} fontSize={font * 0.8} textAnchor="end">
         Grid: {step} m
       </text>
       <text className="label faint" x={-0.3 * unit} y={lengthM + 0.3 * unit} fontSize={font * 0.7} textAnchor="end" dominantBaseline="hanging">
         (0, 0)
       </text>
+
+      {/* Where seats start: 3 m out from the stage (shown with the audience area) */}
+      {state.audienceArea && (
+        <rect
+          className="stage-clearance"
+          aria-hidden="true"
+          x={state.stage.x1 - STAGE_CLEARANCE_M}
+          y={svgY(state.stage.y2 + STAGE_CLEARANCE_M)}
+          width={state.stage.x2 - state.stage.x1 + 2 * STAGE_CLEARANCE_M}
+          height={state.stage.y2 - state.stage.y1 + 2 * STAGE_CLEARANCE_M}
+          rx={STAGE_CLEARANCE_M}
+          clipPath="url(#room-clip)"
+        />
+      )}
 
       {/* Audience area: dashed outline */}
       {state.audienceArea && (
@@ -276,7 +307,7 @@ export function RoomView({ state, dispatch, map = null, coverage = null, best = 
             className={`speaker ${s.role}${selected ? ' selected' : ''}${overLimit ? ' over-limit' : ''}`}
             tabIndex={0}
             role="button"
-            aria-label={`${s.name}, ${s.role} speaker${overLimit ? ', pushed past its limits' : ''}, ${formatM(s.position.x)} across, ${formatM(s.position.y)} from the stage. Arrow keys move it, Delete removes it.`}
+            aria-label={`${s.name}, ${s.role} speaker${overLimit ? ', pushed past its limits' : ''}, ${formatM(s.position.x)} across, ${formatM(s.position.y)} along. Arrow keys move it, Delete removes it.`}
             aria-pressed={selected}
             onPointerDown={(e) => startDrag(e, s)}
             onFocus={() => dispatch({ type: 'select', id: s.id })}
@@ -293,12 +324,19 @@ export function RoomView({ state, dispatch, map = null, coverage = null, best = 
                 points={`${cx},${cy - marker * 0.65} ${cx + marker * 0.6},${cy + marker * 0.45} ${cx - marker * 0.6},${cy + marker * 0.45}`}
               />
             )}
-            <text className="label name" x={cx} y={cy - marker * 1.3} fontSize={font} textAnchor="middle">
-              {s.name}
-            </text>
-            <text className="label faint" x={cx} y={cy + marker * 1.6} fontSize={font * 0.75} textAnchor="middle">
-              {model?.model ?? '?'}, {Math.round(s.powerW)} W
-            </text>
+            {(() => {
+              const at = labelPlaces(s.position, state.stage, cx, cy, marker, font)
+              return (
+                <>
+                  <text className="label name" x={at.x} y={at.nameY} fontSize={font} textAnchor={at.anchor}>
+                    {s.name}
+                  </text>
+                  <text className="label faint" x={at.x} y={at.modelY} fontSize={font * 0.75} textAnchor={at.anchor}>
+                    {model?.model ?? '?'}, {Math.round(s.powerW)} W
+                  </text>
+                </>
+              )
+            })()}
             {overLimit && (
               <g className="badge" aria-hidden="true">
                 <circle cx={cx + marker * 0.85} cy={cy - marker * 0.7} r={marker * 0.42} />
@@ -323,7 +361,7 @@ export function RoomView({ state, dispatch, map = null, coverage = null, best = 
             className={`listener${selected ? ' selected' : ''}${shown ? ' shown' : ''}`}
             tabIndex={0}
             role="button"
-            aria-label={`${l.name}, listener, ${formatM(l.position.x)} across, ${formatM(l.position.y)} from the stage. Arrow keys move it, Delete removes it.`}
+            aria-label={`${l.name}, listener, ${formatM(l.position.x)} across, ${formatM(l.position.y)} along. Arrow keys move it, Delete removes it.`}
             aria-pressed={selected}
             onPointerDown={(e) => startDrag(e, l)}
             onFocus={() => dispatch({ type: 'select', id: l.id })}
@@ -339,6 +377,29 @@ export function RoomView({ state, dispatch, map = null, coverage = null, best = 
       })}
     </svg>
   )
+}
+
+/**
+ * Where a speaker's name and model labels go, in SVG units. Speakers at the
+ * stage get their labels on the side facing away from it, so mains on
+ * different edges don't write over each other. Others: name above, model below.
+ */
+function labelPlaces(position: Point, stage: Rect, cx: number, cy: number, marker: number, font: number) {
+  const halfW = Math.max((stage.x2 - stage.x1) / 2, 0.01)
+  const halfH = Math.max((stage.y2 - stage.y1) / 2, 0.01)
+  // Where the speaker is relative to the stage: ±1 at its edges.
+  const ux = (position.x - (stage.x1 + stage.x2) / 2) / halfW
+  const uy = (position.y - (stage.y1 + stage.y2) / 2) / halfH
+  const atStage = Math.abs(ux) <= 1.01 && Math.abs(uy) <= 1.01 && (Math.abs(ux) > 0.5 || Math.abs(uy) > 0.5)
+  const centred = { x: cx, anchor: 'middle' as const }
+  if (atStage && Math.abs(ux) > Math.abs(uy)) {
+    // Left or right edge: both labels out to that side.
+    const side = ux > 0 ? 1 : -1
+    return { x: cx + side * marker * 1.1, anchor: side > 0 ? ('start' as const) : ('end' as const), nameY: cy - font * 0.1, modelY: cy + font * 0.85 }
+  }
+  if (atStage && uy < 0) return { ...centred, nameY: cy + marker * 1.6 + font * 0.2, modelY: cy + marker * 1.6 + font * 1.05 } // front: below
+  if (atStage && uy > 0) return { ...centred, nameY: cy - marker * 1.3 - font * 0.85, modelY: cy - marker * 1.3 } // back: above
+  return { ...centred, nameY: cy - marker * 1.3, modelY: cy + marker * 1.6 }
 }
 
 function range(start: number, endExclusive: number, step: number): number[] {

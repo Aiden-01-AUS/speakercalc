@@ -7,6 +7,7 @@ import { coverageOf } from './model/coverage'
 import { bestDelays } from './model/bestDelay'
 import { DelaySettingsPanel } from './components/DelaySettingsPanel'
 import { CoveragePanel } from './components/CoveragePanel'
+import { StageFields } from './components/StageFields'
 import type { Point } from './acoustics/geometry'
 import { MapLegend } from './components/MapLegend'
 import { HearItPanel } from './components/HearItPanel'
@@ -173,6 +174,7 @@ function App() {
               )}
             </div>
           </div>
+          <StageFields stage={state.stage} dispatch={dispatch} />
           <label className="map-toggle">
             <input type="checkbox" checked={showMap} onChange={(e) => setShowMap(e.target.checked)} /> Show loudness map
           </label>
@@ -182,7 +184,7 @@ function App() {
               map={map}
               pointerText={
                 pointer
-                  ? `At ${pointer.x.toFixed(2)} m across, ${pointer.y.toFixed(2)} m from the stage: ${pointerLevel === null ? 'no sound' : `${pointerLevel.toFixed(1)} dB`}`
+                  ? `At ${pointer.x.toFixed(2)} m across, ${pointer.y.toFixed(2)} m along: ${pointerLevel === null ? 'no sound' : `${pointerLevel.toFixed(1)} dB`}`
                   : 'Point at the room to read the level there.'
               }
             />

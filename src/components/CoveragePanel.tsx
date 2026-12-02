@@ -1,7 +1,7 @@
 import type { Dispatch } from 'react'
 import { Gauge } from 'lucide-react'
 import { EVEN_SPREAD_DB, FAIR_SPREAD_DB, type Coverage, type CoverageVerdict } from '../model/coverage'
-import { defaultAudienceArea, type AudienceArea, type PlanState } from '../model/room'
+import { defaultAudienceArea, STAGE_CLEARANCE_M, type AudienceArea, type PlanState } from '../model/room'
 import type { PlanAction } from '../model/roomReducer'
 import { NumberField } from './NumberField'
 
@@ -17,10 +17,10 @@ export const VERDICT_TEXT: Record<CoverageVerdict, string> = {
   uneven: 'Uneven',
 }
 
-/** Where a spot is, in words: "12.50 m across, 39.75 m from the stage". */
+/** Where a spot is, in words: "92.9 dB at 12.50 m across, 39.75 m along". */
 export function spotText(coverage: Coverage, which: 'quietest' | 'loudest'): string {
   const { point, levelDb } = coverage[which]
-  return `${levelDb.toFixed(1)} dB at ${point.x.toFixed(2)} m across, ${point.y.toFixed(2)} m from the stage`
+  return `${levelDb.toFixed(1)} dB at ${point.x.toFixed(2)} m across, ${point.y.toFixed(2)} m along`
 }
 
 /** The audience area (where people stand or sit) and how evenly it is covered. */
@@ -68,12 +68,12 @@ export function CoveragePanel({ state, coverage, dispatch }: Props) {
                 <strong>{VERDICT_TEXT[coverage.verdict]}</strong>
               </p>
               <p className="hint">
-                Even: {EVEN_SPREAD_DB} dB or less. Fair: up to {FAIR_SPREAD_DB} dB. Uneven: more. Checked every {coverage.stepM} m at a seated ear
-                height of 1.2 m.
+                Even: {EVEN_SPREAD_DB} dB or less. Fair: up to {FAIR_SPREAD_DB} dB. Uneven: more. Checked at {coverage.samples} seats, every{' '}
+                {coverage.stepM} m at a seated ear height of 1.2 m. Spots on or within {STAGE_CLEARANCE_M} m of the stage are not seats.
               </p>
             </>
           ) : (
-            <p className="hint">Add a speaker (not at 0 W) to score the area.</p>
+            <p className="hint">Add a speaker (not at 0 W), and make sure the area has seats away from the stage, to score it.</p>
           )}
         </>
       )}
