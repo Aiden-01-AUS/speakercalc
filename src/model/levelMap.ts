@@ -1,7 +1,7 @@
 import { combineLevelsDb } from '../acoustics/acoustics'
 import type { Point } from '../acoustics/geometry'
 import { speakerLevelAt } from './speakerLevel'
-import { DEFAULT_EAR_HEIGHT_M, type PlanState } from './room'
+import { DEFAULT_EAR_HEIGHT_M, type PlanState, type Rect } from './room'
 
 /**
  * The loudness map: the combined level at the centre of every square on a
@@ -57,23 +57,31 @@ export function totalLevelAt(state: PlanState, point: Point, earHeightM = DEFAUL
   return combineLevelsDb(levels)
 }
 
-export function levelMap(state: PlanState): LevelMap {
-  const { widthM, lengthM } = state.room
-  const stepM = mapStepM(widthM, lengthM)
-  const cols = Math.ceil(widthM / stepM)
-  const rows = Math.ceil(lengthM / stepM)
-  const levelsDb: (number | null)[] = []
-  let maxDb: number | null = null
+/**
+ * The centre of every grid square over an area, row by row from its front
+ * edge, in metres. The step is chosen like the map's (mapStepM). Centres
+ * of squares cut short by the far edges are kept inside the area.
+ */
+export function gridSpots(area: Rect): { stepM: number; cols: number; rows: number; spots: Point[] } {
+  const widthM = area.x2 - area.x1
+  const lengthM = area.y2 - area.y1
+  const stepM = mapStepM(Math.max(widthM, 0.01), Math.max(lengthM, 0.01))
+  const cols = Math.max(1, Math.ceil(widthM / stepM))
+  const rows = Math.max(1, Math.ceil(lengthM / stepM))
+  const spots: Point[] = []
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
-      // Centre of the square, kept inside the room where the last square is cut short by a wall.
-      const x = Math.min((c + 0.5) * stepM, widthM)
-      const y = Math.min((r + 0.5) * stepM, lengthM)
-      const level = totalLevelAt(state, { x, y })
-      levelsDb.push(level)
-      if (level !== null && (maxDb === null || level > maxDb)) maxDb = level
+      spots.push({ x: Math.min(area.x1 + (c + 0.5) * stepM, area.x2), y: Math.min(area.y1 + (r + 0.5) * stepM, area.y2) })
     }
   }
+  return { stepM, cols, rows, spots }
+}
+
+export function levelMap(state: PlanState): LevelMap {
+  const { stepM, cols, rows, spots } = gridSpots({ x1: 0, y1: 0, x2: state.room.widthM, y2: state.room.lengthM })
+  const levelsDb = spots.map((spot) => totalLevelAt(state, spot))
+  let maxDb: number | null = null
+  for (const level of levelsDb) if (level !== null && (maxDb === null || level > maxDb)) maxDb = level
   const playing = levelsDb.filter((l): l is number => l !== null).sort((a, b) => a - b)
   const anchor = playing.length > 0 ? playing[Math.floor(BAND_ANCHOR_SHARE * (playing.length - 1))] : null
   return { stepM, cols, rows, levelsDb, maxDb, topDb: anchor === null ? null : bandTopDb(anchor) }

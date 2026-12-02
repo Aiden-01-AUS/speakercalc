@@ -3,7 +3,7 @@ import handCalculations from '../acoustics/hand-calculations.json'
 import { arrivalGapMs, delayTime } from '../acoustics/acoustics'
 import { distance3d, type Point } from '../acoustics/geometry'
 import { bestDelays, ECHO_LIMIT_MS } from './bestDelay'
-import { areaSpots } from './coverage'
+import { gridSpots } from './levelMap'
 import { DEFAULT_EAR_HEIGHT_M, initialPlanState, type PlacedSpeaker, type PlanState, type SpeakerRole, placeStage } from './room'
 
 /** These tests are laid out for a 20 m × 40 m room and an 8 m × 6 m stage in the middle, whatever the app's defaults are. */
@@ -46,7 +46,7 @@ describe('best delay for a delay speaker', () => {
     const { delays, area } = bestDelays(mainAndDelay)
     const best = delays[0]
     expect(best.seats).toBeGreaterThan(0)
-    const needs = areaSpots(area).spots.map((seat) => delayAtSeat(mainAndDelay, best.delaySpeaker, seat))
+    const needs = gridSpots(area).spots.map((seat) => delayAtSeat(mainAndDelay, best.delaySpeaker, seat))
     // Seats it doesn't cover may need more, but the largest it covers is exactly the setting.
     expect(needs.filter((n) => n <= best.delayMs + 1e-9).length).toBeGreaterThanOrEqual(best.seats)
   })

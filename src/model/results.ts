@@ -95,17 +95,23 @@ export interface ListenerDelays {
   problem: string | null
 }
 
+/** Shown when there are delay speakers but no main to line them up with. */
+export const NO_MAIN_PROBLEM = 'Delay times need at least one main speaker to line up with.'
+
+/** The main speaker nearest a spot (its sound arrives first), given how far each one is, in metres. */
+export function nearestMain(mains: readonly PlacedSpeaker[], distanceToM: (s: PlacedSpeaker) => number): PlacedSpeaker {
+  return mains.reduce((best, s) => (distanceToM(s) < distanceToM(best) ? s : best))
+}
+
 export function delaysAtListener(state: PlanState, listener: Listener): ListenerDelays {
   const delaySpeakers = state.speakers.filter((s) => s.role === 'delay')
   const mains = state.speakers.filter((s) => s.role === 'main')
   if (delaySpeakers.length === 0) return { delays: [], problem: null }
-  if (mains.length === 0) {
-    return { delays: [], problem: 'Delay times need at least one main speaker to line up with.' }
-  }
+  if (mains.length === 0) return { delays: [], problem: NO_MAIN_PROBLEM }
 
   const to = (s: PlacedSpeaker) => distance3d(s.position, s.heightM, listener.position, listener.heightM)
-  const nearestMain = mains.reduce((best, s) => (to(s) < to(best) ? s : best))
-  const mainDistanceM = to(nearestMain)
+  const mainSpeaker = nearestMain(mains, to)
+  const mainDistanceM = to(mainSpeaker)
   const { temperatureC, offsetMs } = state
 
   const delays = delaySpeakers.map((delaySpeaker) => {
@@ -113,7 +119,7 @@ export function delaysAtListener(state: PlanState, listener: Listener): Listener
     const result = delayTime({ mainDistanceM, delayDistanceM, temperatureC, offsetMs })
     return {
       delaySpeaker,
-      mainSpeaker: nearestMain,
+      mainSpeaker,
       mainDistanceM,
       delayDistanceM,
       temperatureC,

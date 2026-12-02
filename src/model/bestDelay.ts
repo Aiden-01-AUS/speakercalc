@@ -2,6 +2,7 @@ import { arrivalGapMs, delayTime, speedOfSound } from '../acoustics/acoustics'
 import { speakerLevelAt } from './speakerLevel'
 import { distance3d, type Point } from '../acoustics/geometry'
 import { seatsIn } from './coverage'
+import { NO_MAIN_PROBLEM, nearestMain } from './results'
 import { DEFAULT_EAR_HEIGHT_M, type AudienceArea, type PlacedSpeaker, type PlanState } from './room'
 
 /**
@@ -59,7 +60,7 @@ export function bestDelays(state: PlanState): BestDelays {
   const mains = state.speakers.filter((s) => s.role === 'main')
   const result = { delays: [] as BestDelay[], area, stepM, problem: null as string | null }
   if (delaySpeakers.length === 0) return result
-  if (mains.length === 0) return { ...result, problem: 'Delay times need at least one main speaker to line up with.' }
+  if (mains.length === 0) return { ...result, problem: NO_MAIN_PROBLEM }
 
   const { temperatureC, offsetMs } = state
   const distanceTo = (s: PlacedSpeaker, seat: Point) => distance3d(s.position, s.heightM, seat, DEFAULT_EAR_HEIGHT_M)
@@ -79,7 +80,7 @@ export function bestDelays(state: PlanState): BestDelays {
         loudestDb = level
       }
     }
-    const mainSpeaker = mains.reduce((best, s) => (distanceTo(s, seat) < distanceTo(best, seat) ? s : best))
+    const mainSpeaker = nearestMain(mains, (s) => distanceTo(s, seat))
     return { seat, loudest, mainSpeaker, mainDistanceM: distanceTo(mainSpeaker, seat) }
   })
 
