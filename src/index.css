@@ -1065,3 +1065,25 @@ details.listen-for ul {
 .stage-summary:hover {
   text-decoration: underline;
 }
+
+/* Speaker aim and coverage */
+.room .speaker .aim {
+  stroke: var(--text);
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+  stroke-linecap: round;
+}
+
+.room .coverage-wedge {
+  fill: var(--focus);
+  fill-opacity: 0.12;
+  stroke: var(--focus);
+  stroke-width: 2px;
+  stroke-dasharray: 6 4;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+.results .levels .muted + .muted {
+  display: block;
+}

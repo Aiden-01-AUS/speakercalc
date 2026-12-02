@@ -1,6 +1,6 @@
 import { useRef, type Dispatch, type KeyboardEvent, type PointerEvent } from 'react'
 import type { Point } from '../acoustics/geometry'
-import { STAGE_CLEARANCE_M, STAGE_ID, type Listener, type PlacedSpeaker, type PlanState, type Rect } from '../model/room'
+import { STAGE_CLEARANCE_M, STAGE_ID, type Listener, type PlacedSpeaker, type PlanState } from '../model/room'
 import type { PlanAction } from '../model/roomReducer'
 import { speakerWarnings } from '../model/warnings'
 import { bandIndex, type LevelMap } from '../model/levelMap'
@@ -350,6 +350,30 @@ export function RoomView({ state, dispatch, map = null, coverage = null, best = 
         </text>
       )}
 
+      {/* The selected speaker's horizontal coverage: the area within its coverage angle */}
+      {(() => {
+        const s = state.speakers.find((sp) => sp.id === state.selectedId)
+        const model = s && state.models.find((m) => m.id === s.modelId)
+        if (!s || !model || model.coverageHorizontalDeg >= 360) return null
+        const r = Math.max(widthM, lengthM) * 0.25
+        const at = (deg: number) => ({
+          x: s.position.x + Math.sin((deg * Math.PI) / 180) * r,
+          y: svgY(s.position.y) - Math.cos((deg * Math.PI) / 180) * r,
+        })
+        const half = model.coverageHorizontalDeg / 2
+        const a = at(s.aimDeg - half)
+        const b = at(s.aimDeg + half)
+        const large = model.coverageHorizontalDeg > 180 ? 1 : 0
+        return (
+          <path
+            className="coverage-wedge"
+            aria-hidden="true"
+            clipPath="url(#room-clip)"
+            d={`M ${s.position.x} ${svgY(s.position.y)} L ${a.x} ${a.y} A ${r} ${r} 0 ${large} 1 ${b.x} ${b.y} Z`}
+          />
+        )
+      })()}
+
       {/* Speakers */}
       {state.speakers.map((s) => {
         const cx = s.position.x
@@ -372,6 +396,14 @@ export function RoomView({ state, dispatch, map = null, coverage = null, best = 
             {selected && (
               <rect className="selection" x={cx - marker * 1.1} y={cy - marker * 1.1} width={marker * 2.2} height={marker * 2.2} />
             )}
+            {/* Which way it points: a short line from its centre */}
+            <line
+              className="aim"
+              x1={cx}
+              y1={cy}
+              x2={cx + Math.sin((s.aimDeg * Math.PI) / 180) * marker * 2}
+              y2={cy - Math.cos((s.aimDeg * Math.PI) / 180) * marker * 2}
+            />
             {s.role === 'main' ? (
               <rect className="mark" x={cx - marker / 2} y={cy - marker / 2} width={marker} height={marker} />
             ) : (
@@ -381,7 +413,7 @@ export function RoomView({ state, dispatch, map = null, coverage = null, best = 
               />
             )}
             {(() => {
-              const at = labelPlaces(s.position, state.stage, cx, cy, marker, font)
+              const at = labelPlaces(s, state.room, cx, cy, marker, font)
               return (
                 <>
                   <text className="label name" x={at.x} y={at.nameY} fontSize={font} textAnchor={at.anchor}>
@@ -461,26 +493,21 @@ export function RoomView({ state, dispatch, map = null, coverage = null, best = 
 }
 
 /**
- * Where a speaker's name and model labels go, in SVG units. Speakers at the
- * stage get their labels on the side facing away from it, so mains on
- * different edges don't write over each other. Others: name above, model below.
+ * Where a speaker's name and model labels go, in SVG units: beside its aim
+ * line, never on it. Pointing mostly up or down the plan: labels to the
+ * side (the left near the right wall). Pointing mostly sideways: labels
+ * above (below near the top wall).
  */
-function labelPlaces(position: Point, stage: Rect, cx: number, cy: number, marker: number, font: number) {
-  const halfW = Math.max((stage.x2 - stage.x1) / 2, 0.01)
-  const halfH = Math.max((stage.y2 - stage.y1) / 2, 0.01)
-  // Where the speaker is relative to the stage: ±1 at its edges.
-  const ux = (position.x - (stage.x1 + stage.x2) / 2) / halfW
-  const uy = (position.y - (stage.y1 + stage.y2) / 2) / halfH
-  const atStage = Math.abs(ux) <= 1.01 && Math.abs(uy) <= 1.01 && (Math.abs(ux) > 0.5 || Math.abs(uy) > 0.5)
-  const centred = { x: cx, anchor: 'middle' as const }
-  if (atStage && Math.abs(ux) > Math.abs(uy)) {
-    // Left or right edge: both labels out to that side.
-    const side = ux > 0 ? 1 : -1
+function labelPlaces(speaker: PlacedSpeaker, room: { widthM: number; lengthM: number }, cx: number, cy: number, marker: number, font: number) {
+  const aimRad = (speaker.aimDeg * Math.PI) / 180
+  if (Math.abs(Math.sin(aimRad)) < Math.SQRT1_2) {
+    const side = speaker.position.x > room.widthM * 0.85 ? -1 : 1
     return { x: cx + side * marker * 1.1, anchor: side > 0 ? ('start' as const) : ('end' as const), nameY: cy - font * 0.1, modelY: cy + font * 0.85 }
   }
-  if (atStage && uy < 0) return { ...centred, nameY: cy + marker * 1.6 + font * 0.2, modelY: cy + marker * 1.6 + font * 1.05 } // front: below
-  if (atStage && uy > 0) return { ...centred, nameY: cy - marker * 1.3 - font * 0.85, modelY: cy - marker * 1.3 } // back: above
-  return { ...centred, nameY: cy - marker * 1.3, modelY: cy + marker * 1.6 }
+  const below = speaker.position.y > room.lengthM - 4 * marker
+  return below
+    ? { x: cx, anchor: 'middle' as const, nameY: cy + marker * 1.6 + font * 0.2, modelY: cy + marker * 1.6 + font * 1.05 }
+    : { x: cx, anchor: 'middle' as const, nameY: cy - marker * 1.3 - font * 0.85, modelY: cy - marker * 1.3 }
 }
 
 function range(start: number, endExclusive: number, step: number): number[] {

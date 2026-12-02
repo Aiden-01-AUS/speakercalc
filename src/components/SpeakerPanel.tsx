@@ -1,6 +1,6 @@
 import { useId, useState, type Dispatch } from 'react'
 import { TriangleAlert, Trash2 } from 'lucide-react'
-import { heightProblem, type PlacedSpeaker, type SpeakerRole } from '../model/room'
+import { heightProblem, tiltProblem, type PlacedSpeaker, type SpeakerRole } from '../model/room'
 import type { PlanAction } from '../model/roomReducer'
 import { modelLabel, type SpeakerModel } from '../model/speakerLibrary'
 import { speakerWarnings } from '../model/warnings'
@@ -43,6 +43,7 @@ export function SpeakerPanel({ speaker, models, dispatch }: Props) {
         </div>
       )}
       <PositionFields id={id} x={position.x} y={position.y} heightM={speaker.heightM} heightLabel="Height (m)" dispatch={dispatch} />
+      <AimFields speaker={speaker} coverage={model ? `${model.coverageHorizontalDeg}° × ${model.coverageVerticalDeg}°` : null} dispatch={dispatch} />
       <button type="button" className="danger" onClick={() => dispatch({ type: 'removeItem', id })}>
         <Trash2 size={16} aria-hidden="true" /> Remove speaker
       </button>
@@ -84,6 +85,39 @@ export function PositionFields({ id, x, y, heightM, heightLabel, dispatch }: Pos
           {problem}
         </p>
       )}
+    </>
+  )
+}
+
+/** Which way the speaker points: aim across the floor plan and tilt up or down, in degrees. */
+function AimFields({ speaker, coverage, dispatch }: { speaker: PlacedSpeaker; coverage: string | null; dispatch: Dispatch<PlanAction> }) {
+  const [problem, setProblem] = useState<string | null>(null)
+  const { id } = speaker
+  return (
+    <>
+      <div className="pair">
+        <NumberField label="Aim (°)" value={speaker.aimDeg} step={5} decimals={1} onCommit={(aimDeg) => dispatch({ type: 'setAim', id, aimDeg })} />
+        <NumberField
+          label="Tilt (°)"
+          value={speaker.tiltDeg}
+          step={1}
+          decimals={1}
+          onCommit={(tiltDeg) => {
+            const why = tiltProblem(tiltDeg)
+            setProblem(why)
+            if (why === null) dispatch({ type: 'setTilt', id, tiltDeg })
+          }}
+        />
+      </div>
+      {problem && (
+        <p className="problem" role="alert">
+          {problem}
+        </p>
+      )}
+      <p className="hint">
+        Aim 0° points along the stadium (+y), 90° across (+x). Tilt below 0 points down.
+        {coverage && ` Coverage ${coverage}: 6 dB quieter at the edges, shown in the stadium when selected.`}
+      </p>
     </>
   )
 }

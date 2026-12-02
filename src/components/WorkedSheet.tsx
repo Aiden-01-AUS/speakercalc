@@ -2,7 +2,7 @@ import type { PlanState } from '../model/room'
 import { delaysAtListener, levelsAtListener } from '../model/results'
 import { modelLabel } from '../model/speakerLibrary'
 import { speakerWarnings } from '../model/warnings'
-import { speedOfSound } from '../acoustics/acoustics'
+import { OFF_AXIS_FLOOR_DB, speedOfSound } from '../acoustics/acoustics'
 import { RoomView } from './RoomView'
 import { MapLegend } from './MapLegend'
 import type { LevelMap } from '../model/levelMap'
@@ -25,12 +25,13 @@ const db = (v: number) => `${v.toFixed(1)} dB`
 const ms = (v: number) => `${v.toFixed(1)} ms`
 /** Intermediate terms get 2 decimal places so the reader's sum lands on the 1 dp answer. */
 const term = (v: number) => v.toFixed(2)
+const deg = (v: number) => `${v.toFixed(1)}°`
 
 /** What the model leaves out, so the reader knows what the numbers do and don't include. */
 const ASSUMPTIONS = [
   'Open air (free field): the stands, ground and any roof do not reflect sound, and there is no reverb or echo. Real venues are usually a little louder than this predicts, from reflections.',
   'The stadium is treated as a rectangle, the size typed in.',
-  'Each speaker is a point that sends sound equally in every direction. Coverage angles are stored but not used.',
+  'Coverage angles: each speaker loses −6 × [(θh ÷ (H/2))² + (θv ÷ (V/2))²] dB off axis, never more than 20 dB. That is exactly 6 dB down at the edge of its coverage angle (the spec-sheet definition); the curve in between and the 20 dB limit are our modelling choices. Aim 0° points along +y and 90° along +x; tilt is up (+) or down (−) from level.',
   'Distances are 3D: across the floor plan and up from speaker to ear height. The loudness map is worked out at a seated ear height of 1.2 m.',
   'Distances under 1 m are treated as 1 m. A speaker at 0 W makes no sound.',
   'Levels from several speakers add as powers (the sounds arrive at slightly different times), not as perfectly in-step waves.',
@@ -94,6 +95,8 @@ export function WorkedSheet({ state, map = null, coverage = null, best = null }:
                 <th>Rated</th>
                 <th>Position (x, y)</th>
                 <th>Height</th>
+                <th>Aim, tilt</th>
+                <th>Coverage (H × V)</th>
               </tr>
             </thead>
             <tbody>
@@ -114,6 +117,10 @@ export function WorkedSheet({ state, map = null, coverage = null, best = null }:
                       {m(s.position.x)}, {m(s.position.y)}
                     </td>
                     <td>{m(s.heightM)}</td>
+                    <td>
+                      {deg(s.aimDeg)}, {deg(s.tiltDeg)}
+                    </td>
+                    <td>{model ? `${deg(model.coverageHorizontalDeg)} × ${deg(model.coverageVerticalDeg)}` : '—'}</td>
                   </tr>
                 )
               })}
@@ -147,13 +154,23 @@ export function WorkedSheet({ state, map = null, coverage = null, best = null }:
                   <br />
                   distance = √({term(r.floorDistanceM)}² + {term(Math.abs(r.heightDiffM))}²) = {m(r.distanceM)}
                   {r.usedDistanceM !== r.distanceM && `, treated as ${m(r.usedDistanceM)}`}
+                  {r.model && (
+                    <>
+                      <br />
+                      off axis {term(r.horizontalOffDeg)}° across (H {deg(r.model.coverageHorizontalDeg)}), {term(r.verticalOffDeg)}° up or down (V{' '}
+                      {deg(r.model.coverageVerticalDeg)}): −6 × (({term(r.horizontalOffDeg)} ÷ {term(r.model.coverageHorizontalDeg / 2)})² + (
+                      {term(r.verticalOffDeg)} ÷ {term(r.model.coverageVerticalDeg / 2)})²) ={' '}
+                      {r.offAxisDb === OFF_AXIS_FLOOR_DB ? `below the floor, so ${term(OFF_AXIS_FLOOR_DB)} dB` : `${term(r.offAxisDb)} dB`}
+                    </>
+                  )}
                   <br />
                   {r.splDb === null || r.powerGainDb === null || !r.model ? (
                     <>No sound (the speaker is off or its model is missing).</>
                   ) : (
                     <>
-                      {db(r.model.sensitivityDb)} + 10 × log10({Math.round(r.speaker.powerW)}) − 20 × log10({r.usedDistanceM.toFixed(2)}) ={' '}
-                      {term(r.model.sensitivityDb)} + {term(r.powerGainDb)} − {term(r.distanceLossDb)} = <strong>{db(r.splDb)}</strong>
+                      {db(r.model.sensitivityDb)} + 10 × log10({Math.round(r.speaker.powerW)}) − 20 × log10({r.usedDistanceM.toFixed(2)}) + off axis ={' '}
+                      {term(r.model.sensitivityDb)} + {term(r.powerGainDb)} − {term(r.distanceLossDb)} + ({term(r.offAxisDb)}) ={' '}
+                      <strong>{db(r.splDb)}</strong>
                     </>
                   )}
                 </li>

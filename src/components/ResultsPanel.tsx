@@ -65,6 +65,11 @@ export function ResultsPanel({ state }: Props) {
                   <span className="muted">
                     {r.model?.model ?? 'unknown model'}, {Math.round(r.speaker.powerW)} W
                   </span>
+                  {r.model && r.speaker.powerW > 0 && (
+                    <span className="muted">
+                      {Math.round(r.horizontalOffDeg)}° off aim, {(Math.abs(r.offAxisDb) < 0.05 ? 0 : r.offAxisDb).toFixed(1)} dB
+                    </span>
+                  )}
                 </th>
                 <td>{m(r.distanceM)}</td>
                 <td>{r.splDb === null ? 'off' : db(r.splDb)}</td>
