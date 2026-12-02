@@ -17,3 +17,22 @@ export interface Point {
 export function distance(a: Point, b: Point): number {
   return Math.hypot(b.x - a.x, b.y - a.y)
 }
+
+/** A rectangular room's size, in metres. */
+export interface RoomSize {
+  /** Metres across the room (x). */
+  widthM: number
+  /** Metres along the room (y). */
+  lengthM: number
+}
+
+/**
+ * The nearest point inside the room, in metres. A point already inside is
+ * returned unchanged; one outside stops at the wall it crossed.
+ */
+export function clampToRoom(point: Point, room: RoomSize): Point {
+  return {
+    x: Math.min(Math.max(point.x, 0), room.widthM),
+    y: Math.min(Math.max(point.y, 0), room.lengthM),
+  }
+}

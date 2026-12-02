@@ -38,6 +38,8 @@ check it with a calculator.
   functions from `src/acoustics/`. This keeps the maths testable against
   our hand calculations, and means the screen and the printed sheet always
   show the same answer.
+- App state (room, placed speakers, selection) lives in `src/model/`: types
+  plus a pure reducer, tested like the maths. No React there either.
 - Screen components go in `src/components/`. `src/App.tsx` holds the top
   level.
 - Example speaker data is in `data/`. Users import their own speaker
