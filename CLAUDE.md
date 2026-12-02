@@ -1,24 +1,15 @@
 # CLAUDE.md
 
-<!--
-This file is read by the AI at the start of every session. Whatever is in
-here, it will follow. Whatever is missing, it will guess.
-
-Right now it is an outline. Each section has questions. Answer them in
-your own words, then delete the questions. Aim for about one page: short,
-specific instructions work better than long ones.
-
-Sections marked DONE are facts about this repository and are filled in.
--->
-
 ## What we are building
 
-<!--
-Two or three sentences. What does the tool do? Who uses it? What do they
-walk away with at the end?
--->
-
-TODO
+A speaker placement calculator and simulator that runs in a web browser.
+The user places main and delay speakers in a room (20 m wide × 40 m long by
+default), adds listener positions, and the app works out the SPL at each
+listener, the delay time for each delay speaker and the amplifier power
+needed. It also simulates what a person hears at different spots in the
+room. It is for audio crews planning events. They leave with a printed
+worked sheet (PDF) that shows every formula and number, so someone else can
+check it with a calculator.
 
 ## Commands (DONE)
 
@@ -39,107 +30,129 @@ TODO
 
 ## Where code goes
 
-<!--
-The scaffold keeps all the maths in src/acoustics as pure functions:
-numbers in, numbers out, no React.
-
-- Why is that worth making a rule? What goes wrong if the maths ends up
-  inside the screen components?
-- Write the rule as an instruction the AI cannot misread.
-- Where should screen components live? Where does speaker data live?
--->
-
-TODO
+- All acoustics maths lives in `src/acoustics/` as pure functions: numbers
+  in, numbers out. No React, no DOM, no state, no rounding for display.
+  Each file has a `.test.ts` beside it. Follow the style of `geometry.ts`,
+  with units in the doc comment.
+- Screen components never do acoustics maths themselves. They call
+  functions from `src/acoustics/`. This keeps the maths testable against
+  our hand calculations, and means the screen and the printed sheet always
+  show the same answer.
+- Screen components go in `src/components/`. `src/App.tsx` holds the top
+  level.
+- Example speaker data is in `data/`. Users import their own speaker
+  library as a JSON file at runtime.
 
 ## Units and conventions
 
-<!--
-The AI will mix units if you let it.
-
-- What unit for distance? For time? For level? For power? For temperature?
-- Where is the room's origin (0, 0), and which way do x and y run?
-- How many decimal places do we show on screen for dB, ms, metres, watts?
-- Australian or American spelling in the interface?
--->
-
-TODO
+- Distance in metres (m), time in milliseconds (ms), level in dB SPL,
+  power in watts (W), temperature in °C, speed of sound in m/s.
+- Put the unit in variable and field names, e.g. `distanceM`, `delayMs`,
+  `powerW`, `sensitivityDb`, `temperatureC`.
+- Origin (0, 0) is the bottom-left corner of the room seen from above.
+  x runs across the width, y runs along the length. The stage is at the
+  bottom (y = 0) and the audience extends up towards y = length.
+- Height (z) is metres above the floor.
+- Calculate at full precision and round only for display. Show metres to
+  2 decimal places, dB and ms to 1 decimal place and watts as whole numbers.
+- Use Australian spelling in the interface: metre, colour, centre.
 
 ## The acoustics rules
 
-<!--
-The most important section. If the formulas are not written here, the AI
-will pick its own, and they will look convincing.
+Use these formulas and no others. If something needs a formula that isn't
+here, propose it and wait for approval first (see "How we work").
 
-For each one, write the formula and one line on what it means. Use
-docs/acoustics.md and your hand calculations.
-
-- Speed of sound. Which formula or value are we using? Pick one.
-- SPL at a distance from one speaker.
-- Combining the level from several speakers.
-- Delay time for a speaker, including the precedence offset. What is our
-  default offset in ms?
-- Amplifier power for a target SPL. Do we add headroom? How much?
-- What should happen at 0 m, or with 0 W?
--->
-
-TODO
+- **Speed of sound:** `c = 331.3 + 0.606 × T` (m/s, T in °C). The default
+  temperature is 20 °C, which the user can change.
+- **SPL from one speaker:**
+  `SPL = sensitivity + 10 × log10(power) − 20 × log10(distance)`.
+  This is the inverse square law, so level drops 6 dB per doubling of
+  distance.
+- **Combining speakers:** `total = 10 × log10(Σ 10^(Li/10))`. Never add
+  dB directly. Two equal levels give +3 dB.
+- **Delay time:**
+  `delay = (distance from main − distance from delay speaker) ÷ c × 1000 + offset`.
+  Both distances are measured to the same listener. The default precedence
+  (Haas) offset is **15 ms**, which the user can change.
+- **Amplifier power for a target SPL:**
+  `power = 10 ^ ((target SPL + headroom − sensitivity + 20 × log10(distance)) ÷ 10)`.
+  Default headroom is **10 dB**, which the user can change.
+- **Twice as loud** means +10 dB, which is ten times the power.
+- **Edge cases:** distances under 1 m are treated as 1 m. A speaker at 0 W
+  gives no output and is left out of the combined total, rather than
+  returning −∞.
+- **Speaker limits:** if the set power is above the model's rated
+  continuous power, or the predicted SPL at 1 m is above its max SPL, show
+  a warning but still allow it.
 
 ## Assumptions and what is out of scope
 
-<!--
-Every model simplifies. List what ours ignores, so the AI does not try to
-build it and so the printed sheet can be honest about it.
+- The room is always a rectangle. Non-rectangular rooms are out of scope.
+  If asked to build one, say it is out of scope and ask before going on.
+- The following are in scope, but they have no agreed formula yet:
+  - **Height:** speakers and listeners have a height, and distances are
+    3D.
+  - **Coverage angles:** level falls off outside each speaker's
+    horizontal and vertical coverage, so a placed speaker needs an aim
+    direction.
+  - **Wall reflections and reverb.**
 
-- Do we model walls reflecting sound? Reverb?
-- Do speakers radiate equally in all directions, or do we use coverage
-  angles?
-- Is the room always a rectangle?
-- Is height included, or is it a flat top-down view?
-- What should the AI say if asked to build something on this list?
--->
-
-TODO
+  For each of these, write out the formula, the source it comes from and
+  one worked example, then wait for approval before writing code. Until
+  one is approved, the model is open air (free field), with point sources
+  radiating equally in all directions. The printed sheet must list which
+  of these are and are not modelled.
 
 ## Speaker data
 
-<!--
-- What fields does a speaker model have? Look at
-  data/speakers.example.json and decide whether to keep, change or add.
-- A model (from the library) and a placed speaker (in the room) are
-  different things. What does each one store? Each placed speaker picks
-  its own model and power.
-- What happens when an imported file is missing a field or has a silly
-  value, such as a sensitivity of 900 dB?
--->
-
-TODO
+- A **speaker model** (from the library) has these fields: `id`,
+  `manufacturer`, `model`, `description`, `sensitivityDb`,
+  `powerContinuousW`, `maxSplDb`, `impedanceOhms`,
+  `coverageHorizontalDeg`, `coverageVerticalDeg`. This is the format in
+  `data/speakers.example.json`.
+- A **placed speaker** (in the room) stores its own `id`, the `modelId` it
+  uses, its position (`x`, `y`, height), its `powerW`, its role (`main` or
+  `delay`) and its aim direction. Each placed speaker picks its own model
+  and power.
+- **Import:** check every speaker in the file. Import the valid ones, skip
+  any with a missing field or a value outside a sensible range (e.g.
+  sensitivity outside 70–120 dB, or power ≤ 0), and show a clear list of
+  which speakers were skipped and why. A broken file must never crash the
+  app.
 
 ## How we work
 
-<!--
-Tell the AI how you want it to behave.
-
-- Should it write code straight away, or show a plan first?
-- How big should one change be?
-- The AI writes the tests, but you own the test data in
-  src/acoustics/hand-calculations.json. Write that as a rule. Is the AI
-  allowed to edit that file? To type an expected number straight into a
-  test?
-- What should it do when a test fails: change the code, or the data?
-- What should it do when it thinks one of your numbers is wrong?
-- If it wants a test case that is not in the file, what happens first?
-- What should it do when it is unsure about the physics?
-- When should it stop and ask you a question?
--->
-
-TODO
+- Plan first. For each task, show a short plan and wait for my OK before
+  writing code.
+- Keep changes small: one milestone from `docs/milestones.md`, or one
+  feature within it, at a time. Don't start the next milestone unasked.
+- You write the tests. We own the test data. Every expected number comes
+  from `src/acoustics/hand-calculations.json`.
+  - Never edit `hand-calculations.json`.
+  - Never type an expected number straight into a test.
+- When a test fails, fix the code, not the data.
+- If you think one of our numbers is wrong, or you are unsure about the
+  physics, stop. Show your working and ask. Don't guess, and don't work
+  around it.
+- If you want a test case that isn't in the file, suggest the inputs. We
+  work it out on paper and add it ourselves.
+- Also stop and ask before adding a dependency, changing a formula or
+  default in this file, or building anything listed as out of scope.
+- Commit after each change, once `npm run check` passes. One change per
+  commit. Write the message as what the commit does, starting with a verb
+  ("Add", "Fix", "Change"), e.g. "Add the delay time function". Don't
+  push unless asked.
 
 ## Definition of done
 
-<!--
-A checklist the AI must meet before it tells you something is finished.
-Think about: tests, `npm run check`, whether you have seen it working in
-the browser, and whether the change matches the current milestone only.
--->
+Before saying a task is finished:
 
-TODO
+- [ ] `npm run check` passes (types, lint, tests).
+- [ ] New maths has tests, and they read their expected values from
+      `hand-calculations.json`.
+- [ ] `hand-calculations.json` is unchanged.
+- [ ] The change covers the current milestone or task only.
+- [ ] You've said what to try in the browser (`npm run dev`) to see it
+      working.
+- [ ] Any new assumption or limitation is listed for the printed sheet.
+- [ ] The change is committed with a clear message.
