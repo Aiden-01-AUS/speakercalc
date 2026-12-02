@@ -39,7 +39,22 @@ function clampDistanceM(distanceM: number): number {
  */
 export function splAtDistanceDb(sensitivityDb: number, powerW: number, distanceM: number): number | null {
   if (powerW <= 0) return null
-  return sensitivityDb + 10 * Math.log10(powerW) - 20 * Math.log10(clampDistanceM(distanceM))
+  return sensitivityDb + powerGainDb(powerW) - distanceLossDb(distanceM)
+}
+
+/** Level added by amplifier power, in dB: 10 × log10(power). Power must be above 0 W. */
+export function powerGainDb(powerW: number): number {
+  return 10 * Math.log10(powerW)
+}
+
+/** Level lost over a distance, in dB: 20 × log10(distance), with under 1 m treated as 1 m. */
+export function distanceLossDb(distanceM: number): number {
+  return 20 * Math.log10(clampDistanceM(distanceM))
+}
+
+/** The distance the formulas actually use, in metres: under 1 m counts as 1 m. */
+export function effectiveDistanceM(distanceM: number): number {
+  return clampDistanceM(distanceM)
 }
 
 /**

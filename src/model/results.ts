@@ -1,4 +1,13 @@
-import { arrivalGapMs, combineLevelsDb, delayTime, speedOfSound, splAtDistanceDb } from '../acoustics/acoustics'
+import {
+  arrivalGapMs,
+  combineLevelsDb,
+  delayTime,
+  distanceLossDb,
+  effectiveDistanceM,
+  powerGainDb,
+  speedOfSound,
+  splAtDistanceDb,
+} from '../acoustics/acoustics'
 import { distance } from '../acoustics/geometry'
 import type { Listener, PlacedSpeaker, PlanState } from './room'
 import type { SpeakerModel } from './speakerLibrary'
@@ -16,6 +25,12 @@ export interface SpeakerAtListener {
   distanceM: number
   /** Level from this speaker alone, in dB. Null if it is off or has no model. */
   splDb: number | null
+  /** The distance the formula used (under 1 m counts as 1 m), in metres. */
+  usedDistanceM: number
+  /** 10 × log10(power), in dB. Null when the speaker is off. */
+  powerGainDb: number | null
+  /** 20 × log10(distance), in dB. */
+  distanceLossDb: number
 }
 
 export interface ListenerLevels {
@@ -29,7 +44,15 @@ export function levelsAtListener(state: PlanState, listener: Listener): Listener
     const model = state.models.find((m) => m.id === speaker.modelId) ?? null
     const distanceM = distance(speaker.position, listener.position)
     const splDb = model ? splAtDistanceDb(model.sensitivityDb, speaker.powerW, distanceM) : null
-    return { speaker, model, distanceM, splDb }
+    return {
+      speaker,
+      model,
+      distanceM,
+      splDb,
+      usedDistanceM: effectiveDistanceM(distanceM),
+      powerGainDb: speaker.powerW > 0 ? powerGainDb(speaker.powerW) : null,
+      distanceLossDb: distanceLossDb(distanceM),
+    }
   })
   return { rows, totalDb: combineLevelsDb(rows.map((r) => r.splDb)) }
 }

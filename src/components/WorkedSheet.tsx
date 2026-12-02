@@ -1,0 +1,188 @@
+import type { PlanState } from '../model/room'
+import { delaysAtListener, levelsAtListener } from '../model/results'
+import { modelLabel } from '../model/speakerLibrary'
+import { speakerWarnings } from '../model/warnings'
+import { speedOfSound } from '../acoustics/acoustics'
+import { RoomView } from './RoomView'
+
+interface Props {
+  state: PlanState
+}
+
+const m = (v: number) => `${v.toFixed(2)} m`
+const db = (v: number) => `${v.toFixed(1)} dB`
+const ms = (v: number) => `${v.toFixed(1)} ms`
+/** Intermediate terms get 2 decimal places so the reader's sum lands on the 1 dp answer. */
+const term = (v: number) => v.toFixed(2)
+
+/** What the model leaves out, so the reader knows what the numbers do and don't include. */
+const ASSUMPTIONS = [
+  'Open air (free field): walls, floor and ceiling do not reflect sound, and there is no reverb. Real rooms are usually a little louder at the back than this predicts.',
+  'Each speaker is a point that sends sound equally in every direction. Coverage angles are stored but not used.',
+  'The plan is flat, seen from above. Speaker and ear heights are ignored.',
+  'Distances under 1 m are treated as 1 m. A speaker at 0 W makes no sound.',
+  'Levels from several speakers add as powers (the sounds arrive at slightly different times), not as perfectly in-step waves.',
+  'Each delay is lined up with the main speaker nearest that listener. One precedence offset is used for the whole room.',
+  'Speaker figures come from the speaker library. The built-in Example Audio models are made up, not real products.',
+]
+
+/**
+ * The printable worked sheet: room, speakers, and for each listener the full
+ * working (formula, then numbers, then answer). Hidden on screen; the print
+ * stylesheet shows it instead of the app.
+ */
+export function WorkedSheet({ state }: Props) {
+  const c = speedOfSound(state.temperatureC)
+  const today = new Date().toLocaleDateString('en-AU', { day: 'numeric', month: 'long', year: 'numeric' })
+
+  return (
+    <article className="worked-sheet" aria-label="Worked sheet for printing">
+      <header>
+        <h1>Speaker plan: worked sheet</h1>
+        <p>
+          Printed {today}. Room {m(state.room.widthM)} wide × {m(state.room.lengthM)} long, stage at the bottom (y = 0). Air temperature{' '}
+          {state.temperatureC.toFixed(1)} °C. Precedence offset {ms(state.offsetMs)}.
+        </p>
+      </header>
+
+      <section>
+        <h2>Formulas used</h2>
+        <ul className="formulas">
+          <li>Speed of sound: c = 331.3 + 0.606 × T. At {state.temperatureC.toFixed(1)} °C, c = {c.toFixed(2)} m/s.</li>
+          <li>Level from one speaker: SPL = sensitivity + 10 × log10(power) − 20 × log10(distance).</li>
+          <li>Combining speakers: total = 10 × log10(10^(L1/10) + 10^(L2/10) + …).</li>
+          <li>Delay time: delay = (distance from main − distance from delay speaker) ÷ c × 1000 + offset, never below 0 ms.</li>
+        </ul>
+      </section>
+
+      <section className="sheet-room">
+        <h2>Room</h2>
+        <RoomView state={{ ...state, selectedId: null }} dispatch={() => {}} />
+      </section>
+
+      <section>
+        <h2>Speakers</h2>
+        {state.speakers.length === 0 ? (
+          <p>No speakers placed.</p>
+        ) : (
+          <table>
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Role</th>
+                <th>Model</th>
+                <th>Sensitivity</th>
+                <th>Power</th>
+                <th>Rated</th>
+                <th>Position (x, y)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {state.speakers.map((s) => {
+                const model = state.models.find((mo) => mo.id === s.modelId)
+                const warnings = model ? speakerWarnings(model, s.powerW) : []
+                return (
+                  <tr key={s.id}>
+                    <td>{s.name}</td>
+                    <td>{s.role === 'main' ? 'Main' : 'Delay'}</td>
+                    <td>{model ? modelLabel(model) : 'unknown'}</td>
+                    <td>{model ? db(model.sensitivityDb) : '—'}</td>
+                    <td>
+                      {Math.round(s.powerW)} W{warnings.length > 0 && <strong> (over limits: {warnings.join(' ')})</strong>}
+                    </td>
+                    <td>{model ? `${Math.round(model.powerContinuousW)} W` : '—'}</td>
+                    <td>
+                      {m(s.position.x)}, {m(s.position.y)}
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        )}
+      </section>
+
+      {state.listeners.length === 0 && (
+        <section>
+          <h2>Listeners</h2>
+          <p>No listener positions placed, so there are no levels or delay times to show.</p>
+        </section>
+      )}
+
+      {state.listeners.map((listener) => {
+        const levels = levelsAtListener(state, listener)
+        const { delays, problem } = delaysAtListener(state, listener)
+        const playing = levels.rows.filter((r) => r.splDb !== null)
+        return (
+          <section key={listener.id} className="sheet-listener">
+            <h2>
+              {listener.name}, at {m(listener.position.x)} across, {m(listener.position.y)} from the stage
+            </h2>
+
+            <h3>Level from each speaker</h3>
+            <ol className="steps">
+              {levels.rows.map((r) => (
+                <li key={r.speaker.id}>
+                  <strong>{r.speaker.name}</strong> ({r.model?.model ?? 'unknown model'}, {Math.round(r.speaker.powerW)} W), {m(r.distanceM)} away
+                  {r.usedDistanceM !== r.distanceM && `, treated as ${m(r.usedDistanceM)}`}:
+                  <br />
+                  {r.splDb === null || r.powerGainDb === null || !r.model ? (
+                    <>No sound (the speaker is off or its model is missing).</>
+                  ) : (
+                    <>
+                      {db(r.model.sensitivityDb)} + 10 × log10({Math.round(r.speaker.powerW)}) − 20 × log10({r.usedDistanceM.toFixed(2)}) ={' '}
+                      {term(r.model.sensitivityDb)} + {term(r.powerGainDb)} − {term(r.distanceLossDb)} = <strong>{db(r.splDb)}</strong>
+                    </>
+                  )}
+                </li>
+              ))}
+            </ol>
+
+            <h3>Combined level</h3>
+            {levels.totalDb === null ? (
+              <p>No speakers are making sound.</p>
+            ) : (
+              <p>
+                10 × log10({playing.map((r) => `10^(${(r.splDb as number).toFixed(1)}/10)`).join(' + ')}) = <strong>{db(levels.totalDb)}</strong>
+              </p>
+            )}
+
+            <h3>Delay times</h3>
+            {problem && <p>{problem}</p>}
+            {!problem && delays.length === 0 && <p>No delay speakers.</p>}
+            {delays.length > 0 && (
+              <ol className="steps">
+                {delays.map((d) => (
+                  <li key={d.delaySpeaker.id}>
+                    <strong>{d.delaySpeaker.name}</strong>, lined up with {d.mainSpeaker.name} (the nearest main):
+                    <br />({m(d.mainDistanceM)} − {m(d.delayDistanceM)}) ÷ {d.speedMps.toFixed(2)} m/s × 1000 = {term(d.arrivalGapMs)} ms
+                    <br />
+                    {term(d.arrivalGapMs)} ms + {ms(d.offsetMs)} offset ={' '}
+                    {d.clamped ? (
+                      <>
+                        {term(d.arrivalGapMs + d.offsetMs)} ms, below zero, so <strong>0.0 ms</strong>. This delay speaker is too far from the listener
+                        to line up.
+                      </>
+                    ) : (
+                      <strong>{ms(d.delayMs)}</strong>
+                    )}
+                  </li>
+                ))}
+              </ol>
+            )}
+          </section>
+        )
+      })}
+
+      <section>
+        <h2>Assumptions</h2>
+        <ul>
+          {ASSUMPTIONS.map((a) => (
+            <li key={a}>{a}</li>
+          ))}
+        </ul>
+        <p className="sheet-note">Numbers are rounded for display: metres to 2 decimal places, dB and ms to 1. Working terms are shown to 2.</p>
+      </section>
+    </article>
+  )
+}

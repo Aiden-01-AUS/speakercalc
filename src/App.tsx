@@ -1,5 +1,5 @@
 import { useReducer, useState } from 'react'
-import { Plus, Ruler, Speaker, TriangleAlert, User } from 'lucide-react'
+import { Plus, Printer, Ruler, Speaker, TriangleAlert, User } from 'lucide-react'
 import { initialPlanState, temperatureProblem } from './model/room'
 import { planReducer } from './model/roomReducer'
 import { speakerWarnings } from './model/warnings'
@@ -10,6 +10,7 @@ import { RoomSizeInputs } from './components/RoomSizeInputs'
 import { RoomView } from './components/RoomView'
 import { SpeakerLibraryPanel } from './components/SpeakerLibraryPanel'
 import { SpeakerPanel } from './components/SpeakerPanel'
+import { WorkedSheet } from './components/WorkedSheet'
 
 function App() {
   const [state, dispatch] = useReducer(planReducer, initialPlanState)
@@ -25,6 +26,7 @@ function App() {
 
   return (
     <>
+      <div className="app-screen">
       <header className="toolbar">
         <h1>
           <Speaker size={24} aria-hidden="true" /> Speaker Planner
@@ -35,6 +37,9 @@ function App() {
           </button>
           <button type="button" onClick={() => dispatch({ type: 'addListener' })}>
             <User size={18} aria-hidden="true" /> Add listener
+          </button>
+          <button type="button" onClick={() => window.print()}>
+            <Printer size={18} aria-hidden="true" /> Print worked sheet
           </button>
         </div>
       </header>
@@ -125,6 +130,8 @@ function App() {
 
         <ResultsPanel state={state} dispatch={dispatch} />
       </main>
+      </div>
+      <WorkedSheet state={state} />
     </>
   )
 }

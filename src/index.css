@@ -630,3 +630,110 @@ ol.working li span {
   font-weight: 600;
   font-size: 0.8rem;
 }
+
+/* Worked sheet: hidden on screen, the only thing printed */
+.worked-sheet {
+  display: none;
+}
+
+@page {
+  size: A4;
+  margin: 15mm;
+}
+
+@media print {
+  :root {
+    color-scheme: light;
+    --bg: #ffffff;
+    --card: #ffffff;
+    --text: #000000;
+    --muted: #444444;
+    --border: #999999;
+    --main-speaker: #d32f2f;
+    --delay-speaker: #263238;
+    --listener: #0277bd;
+    --floor: #ffffff;
+    --grid: #dddddd;
+    --walls: #000000;
+    --stage: #eeeeee;
+  }
+
+  body {
+    background: #ffffff;
+    color: #000000;
+    font-size: 10.5pt;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  .app-screen {
+    display: none;
+  }
+
+  .worked-sheet {
+    display: block;
+  }
+
+  .worked-sheet h1 {
+    font-size: 16pt;
+    margin-bottom: 0.3rem;
+  }
+
+  .worked-sheet h2 {
+    font-size: 12.5pt;
+    margin: 1rem 0 0.4rem;
+    break-after: avoid;
+  }
+
+  .worked-sheet h3 {
+    font-size: 11pt;
+    margin: 0.6rem 0 0.2rem;
+    break-after: avoid;
+  }
+
+  .worked-sheet p,
+  .worked-sheet li {
+    margin: 0.2rem 0;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .worked-sheet table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 9.5pt;
+  }
+
+  .worked-sheet th,
+  .worked-sheet td {
+    border: 1px solid #999999;
+    padding: 0.2rem 0.35rem;
+    text-align: left;
+    vertical-align: top;
+  }
+
+  .worked-sheet .steps li {
+    break-inside: avoid;
+    margin-bottom: 0.35rem;
+  }
+
+  .worked-sheet .sheet-room svg.room {
+    width: auto;
+    height: 120mm;
+    max-height: none;
+    margin: 0 auto;
+  }
+
+  .worked-sheet .sheet-listener {
+    break-before: page;
+  }
+
+  /* No label halo on paper: it would make PDF text copy out twice. */
+  .worked-sheet .room .label {
+    stroke: none;
+  }
+
+  .worked-sheet .sheet-note {
+    color: #444444;
+    font-size: 9pt;
+  }
+}

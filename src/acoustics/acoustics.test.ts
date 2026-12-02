@@ -6,6 +6,8 @@ import {
   arrivalGapMs,
   combineLevelsDb,
   delayTime,
+  distanceLossDb,
+  powerGainDb,
   powerForLevelIncreaseW,
   speedOfSound,
   splAtDistanceDb,
@@ -121,6 +123,13 @@ describe('SPL at a distance from one speaker', () => {
     expect(splAtDistanceDb(97, 100, 0)).toBe(atOneMetre)
     expect(splAtDistanceDb(97, 100, 0.25)).toBe(atOneMetre)
     expect(Number.isFinite(atOneMetre)).toBe(true)
+  })
+
+  it('is sensitivity plus the power gain minus the distance loss (the printed working)', () => {
+    const c = getCase('worked-example')
+    const parts = input(c, 'sensitivityDb') + powerGainDb(input(c, 'powerW')) - distanceLossDb(input(c, 'distanceM'))
+    expectWithin(parts, expected(c, 'splDb'), tol.db)
+    expect(distanceLossDb(0.5)).toBe(0)
   })
 
   it('gives no output (null) at 0 W', () => {
