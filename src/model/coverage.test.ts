@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { coverageOf, coverageVerdict } from './coverage'
 import { speakerLevelAt } from './speakerLevel'
-import { DEFAULT_EAR_HEIGHT_M, defaultAudienceArea, distanceToRect, initialPlanState, isSeat, STAGE_CLEARANCE_M, type PlacedSpeaker, type PlanState, placeStage } from './room'
+import { DEFAULT_EAR_HEIGHT_M, defaultAudienceArea, initialPlanState, type PlacedSpeaker, type PlanState } from './room'
+import { distanceToStage, isSeat, placeStage, STAGE_CLEARANCE_M, stageBounds } from './stage'
 import { planReducer } from './roomReducer'
 
 /** These tests are laid out for a 20 m × 40 m room and an 8 m × 6 m stage in the middle, whatever the app's defaults are. */
@@ -14,7 +15,7 @@ function speaker(id: string, x: number, y: number, powerW = 100, aimDeg = 0): Pl
   return { id, name: id, role: 'main', position: { x, y }, heightM: 1.2, aimDeg, tiltDeg: 0, modelId: model.id, powerW }
 }
 /** The front edge of the test stage: where a main speaker would stand. */
-const frontEdgeY = testPlan.stage.y1
+const frontEdgeY = stageBounds(testPlan.stage).y1
 /** A main at the middle of the stage's front edge, facing out from the stage (180°, towards y = 0). */
 const frontMain = speaker('main', 10, frontEdgeY, 100, 180)
 const withArea = (speakers: PlacedSpeaker[]): PlanState => ({
@@ -37,14 +38,15 @@ describe('coverage score', () => {
 
   it('does not count spots on the stage or within 3 m of it as seats', () => {
     const stage = testPlan.stage
+    const box = stageBounds(stage)
     expect(isSeat(stage, { x: 10, y: 20 })).toBe(false) // on the stage
-    expect(isSeat(stage, { x: 10, y: stage.y1 - STAGE_CLEARANCE_M })).toBe(false) // exactly 3 m in front
-    expect(isSeat(stage, { x: 10, y: stage.y1 - STAGE_CLEARANCE_M - 0.01 })).toBe(true)
+    expect(isSeat(stage, { x: 10, y: box.y1 - STAGE_CLEARANCE_M })).toBe(false) // exactly 3 m in front
+    expect(isSeat(stage, { x: 10, y: box.y1 - STAGE_CLEARANCE_M - 0.01 })).toBe(true)
     // Off a corner the gap is measured straight to the corner.
-    expect(distanceToRect(stage, { x: stage.x2 + 3, y: stage.y2 + 4 })).toBeCloseTo(5, 9)
+    expect(distanceToStage(stage, { x: box.x2 + 3, y: box.y2 + 4 })).toBeCloseTo(5, 9)
     // Even with a speaker in the middle of the stage, the loudest seat is outside the gap.
     const c = coverageOf(withArea([speaker('main', 10, 20)]))!
-    expect(distanceToRect(stage, c.loudest.point)).toBeGreaterThan(STAGE_CLEARANCE_M)
+    expect(distanceToStage(stage, c.loudest.point)).toBeGreaterThan(STAGE_CLEARANCE_M)
   })
 
   it('finds the quietest spot at the back and the loudest just in front of the stage, for a main facing out from its front edge', () => {
@@ -66,7 +68,7 @@ describe('coverage score', () => {
 
   it('gets more even when a second main covers the back of the stage too', () => {
     const before = coverageOf(withArea([frontMain]))!
-    const after = coverageOf(withArea([frontMain, speaker('back', 10, testPlan.stage.y2, 100, 0)]))!
+    const after = coverageOf(withArea([frontMain, speaker('back', 10, stageBounds(testPlan.stage).y2, 100, 0)]))!
     expect(after.spreadDb).toBeLessThan(before.spreadDb)
   })
 

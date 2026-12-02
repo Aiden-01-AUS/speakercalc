@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { defaultStage, frontWallStage, initialPlanState, type PlanState } from './room'
+import { initialPlanState, type PlanState } from './room'
+import { defaultStage, frontWallStage, rectStage, shapePoints } from './stage'
 import { planReducer, type PlanAction } from './roomReducer'
 import { parsePlan, serializePlan } from './planFile'
 
@@ -73,8 +74,8 @@ describe('saving and loading a plan', () => {
   })
 
   it('keeps the stage where it was saved', () => {
-    const moved = planReducer(plan, { type: 'setStage', stage: { x1: 2, y1: 30, x2: 22, y2: 36 } })
-    expect(parsePlan(serializePlan(moved)).state!.stage).toEqual({ x1: 2, y1: 30, x2: 22, y2: 36 })
+    const moved = planReducer(plan, { type: 'setStage', stage: rectStage({ x1: 2, y1: 30, x2: 22, y2: 36 }) })
+    expect(parsePlan(serializePlan(moved)).state!.stage).toEqual(rectStage({ x1: 2, y1: 30, x2: 22, y2: 36 }))
   })
 
   it('gives plans saved before the stage could move (version 1) a stage along the front wall, with a note', () => {
@@ -85,8 +86,21 @@ describe('saving and loading a plan', () => {
     expect(state!.speakers.map((sp) => sp.position)).toEqual(plan.speakers.map((sp) => sp.position))
   })
 
+  it('keeps a shaped stage, corner by corner', () => {
+    const thrust = { points: shapePoints('thrust', { x1: 4, y1: 10, x2: 20, y2: 30 }) }
+    const shaped = planReducer(plan, { type: 'setStage', stage: thrust })
+    expect(parsePlan(serializePlan(shaped)).state!.stage).toEqual(thrust)
+  })
+
+  it('reads a version 2 or 3 stage (a rectangle) as a 4-corner stage', () => {
+    const { state, notes } = parsePlan(JSON.stringify({ ...saved(), version: 3, stage: { x1: 2, y1: 30, x2: 22, y2: 36 } }))
+    expect(state!.stage).toEqual(rectStage({ x1: 2, y1: 30, x2: 22, y2: 36 }))
+    expect(notes).toEqual([])
+  })
+
   it('puts a missing or broken stage back in the middle, with a note', () => {
-    for (const stage of [undefined, 'big', { x1: 1, y1: 1, x2: 1.1, y2: 5 }]) {
+    const bowTie = { points: [{ x: 1, y: 1 }, { x: 9, y: 9 }, { x: 9, y: 1 }, { x: 1, y: 9 }] }
+    for (const stage of [undefined, 'big', { points: 'junk' }, { points: [{ x: 1, y: 1 }, { x: 'a', y: 2 }, { x: 5, y: 5 }] }, bowTie]) {
       const { state, notes } = parsePlan(JSON.stringify({ ...saved(), stage }))
       expect(state!.stage).toEqual(defaultStage(plan.room))
       expect(notes.join(' ')).toMatch(/stage/)

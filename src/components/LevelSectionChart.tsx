@@ -1,11 +1,11 @@
 import { useId, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import type { LevelSection, SectionRow } from '../model/levelSection'
-import type { Rect } from '../model/room'
+import { stageSpans, type Stage } from '../model/stage'
 import { db, m } from './format'
 
 interface Props {
   section: LevelSection
-  stage: Rect
+  stage: Stage
   /** Hover and arrow keys show the numbers at a spot. Off on the printed sheet. */
   interactive?: boolean
 }
@@ -68,7 +68,8 @@ export function LevelSectionChart({ section, stage, interactive = true }: Props)
   for (let v = 0; v <= lengthM + 1e-9; v += stepM) xTicks.push(v)
   const yTicks: number[] = []
   for (let v = bottomDb; v <= topDb; v += 10) yTicks.push(v)
-  const crossesStage = section.xM >= stage.x1 && section.xM <= stage.x2
+  // Where the line runs over the stage: one or more stretches, for a shaped stage.
+  const stageStretches = stageSpans(stage, 'y', section.xM)
   const listenerY = section.listener?.position.y ?? null
 
   const row = hover === null ? null : rows[hover]
@@ -110,14 +111,16 @@ export function LevelSectionChart({ section, stage, interactive = true }: Props)
               <rect x={LEFT} y={TOP} width={PLOT_W} height={PLOT_H} />
             </clipPath>
           </defs>
-          {crossesStage && (
-            <g className="chart-stage">
-              <rect x={sx(stage.y1)} y={TOP} width={sx(stage.y2) - sx(stage.y1)} height={PLOT_H} />
-              <text x={(sx(stage.y1) + sx(stage.y2)) / 2} y={TOP + 12} textAnchor="middle">
-                Stage
-              </text>
+          {stageStretches.map(([y1, y2]) => (
+            <g key={y1} className="chart-stage">
+              <rect x={sx(y1)} y={TOP} width={sx(y2) - sx(y1)} height={PLOT_H} />
+              {sx(y2) - sx(y1) > 34 && (
+                <text x={(sx(y1) + sx(y2)) / 2} y={TOP + 12} textAnchor="middle">
+                  Stage
+                </text>
+              )}
             </g>
-          )}
+          ))}
           {yTicks.map((v) => (
             <g key={`y${v}`} className="chart-tick">
               <line x1={LEFT} x2={W - RIGHT} y1={sy(v)} y2={sy(v)} />

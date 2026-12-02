@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { placeStage, rectCentre } from './room'
+import { placeStage, stageBounds } from './stage'
+import { rectCentre } from '../acoustics/geometry'
 import { snapToGrid } from './snap'
 
 /** A 20.5 m × 40 m room (not a whole number of steps wide) with a stage off the grid. */
@@ -14,12 +15,13 @@ describe('snap to grid', () => {
   })
 
   it('lands on a stage edge or centre line when that is nearer than the grid', () => {
-    const centre = rectCentre(stage)
+    const box = stageBounds(stage)
+    const centre = rectCentre(box)
     // Just in front of the stage's front edge, a little off its centre line.
-    const near = { x: centre.x + 0.1, y: stage.y1 - 0.1 }
-    expect(snapToGrid(near, 1, room, stage)).toEqual({ x: centre.x, y: stage.y1 })
+    const near = { x: centre.x + 0.1, y: box.y1 - 0.1 }
+    expect(snapToGrid(near, 1, room, stage)).toEqual({ x: centre.x, y: box.y1 })
     // Beside the left edge.
-    expect(snapToGrid({ x: stage.x1 + 0.2, y: 30.2 }, 1, room, stage)).toEqual({ x: stage.x1, y: 30 })
+    expect(snapToGrid({ x: box.x1 + 0.2, y: 30.2 }, 1, room, stage)).toEqual({ x: box.x1, y: 30 })
   })
 
   it('lands on a wall near it, even when the room is not a whole number of steps, and never leaves the room', () => {

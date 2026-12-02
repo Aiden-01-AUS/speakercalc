@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { tiltProblem, STAGE_ID, DEFAULT_STAGE_DEPTH_M, DEFAULT_STAGE_WIDTH_M, defaultStage, DEFAULT_ROOM_LENGTH_M, DEFAULT_ROOM_WIDTH_M, initialPlanState, roomSizeProblem, type PlanState, placeStage } from './room'
+import { tiltProblem, DEFAULT_ROOM_LENGTH_M, DEFAULT_ROOM_WIDTH_M, initialPlanState, roomSizeProblem, type PlanState } from './room'
+import { DEFAULT_STAGE_DEPTH_M, DEFAULT_STAGE_WIDTH_M, defaultStage, placeStage, rectStage, STAGE_ID, stageBounds } from './stage'
 import { bearingDeg } from '../acoustics/geometry'
 import { planReducer, type PlanAction } from './roomReducer'
 
@@ -29,7 +30,7 @@ describe('room plan', () => {
       ['Main 4', 'main'],
       ['Delay 1', 'delay'],
     ])
-    const { x1, y1, x2, y2 } = testPlan.stage
+    const { x1, y1, x2, y2 } = stageBounds(testPlan.stage)
     const middle = { x: (x1 + x2) / 2, y: (y1 + y2) / 2 }
     expect(state.speakers.slice(0, 4).map((s) => s.position)).toEqual([
       { x: middle.x, y: y1 },
@@ -49,7 +50,7 @@ describe('room plan', () => {
       ['Delay 2', 'delay'],
       ['Main 2', 'main'],
     ])
-    const { y1, y2 } = testPlan.stage
+    const { y1, y2 } = stageBounds(testPlan.stage)
     const [delay1, main1, delay2, main2] = state.speakers
     expect(main1.position.y).toBe(y1)
     expect(main2.position.y).toBe(y2)
@@ -61,7 +62,7 @@ describe('room plan', () => {
 
   it('puts mains after the fourth along the front edge, 2 m apart, never on top of another speaker', () => {
     const state = run(addMain, addMain, addMain, addMain, addMain, addMain, addMain)
-    const { x1, y1, x2 } = testPlan.stage
+    const { x1, y1, x2 } = stageBounds(testPlan.stage)
     const middleX = (x1 + x2) / 2
     expect(state.speakers.slice(4).map((s) => s.position)).toEqual([
       { x: middleX - 2, y: y1 },
@@ -73,16 +74,16 @@ describe('room plan', () => {
   })
 
   it('starts with a default-size stage in the middle of the room', () => {
-    const { x1, y1, x2, y2 } = initialPlanState.stage
+    const { x1, y1, x2, y2 } = stageBounds(initialPlanState.stage)
     expect([x2 - x1, y2 - y1]).toEqual([DEFAULT_STAGE_WIDTH_M, DEFAULT_STAGE_DEPTH_M])
     expect([(x1 + x2) / 2, (y1 + y2) / 2]).toEqual([initialPlanState.room.widthM / 2, initialPlanState.room.lengthM / 2])
     // A room smaller than the stage gets a stage as big as the room.
-    expect(defaultStage({ widthM: 5, lengthM: 5 })).toEqual({ x1: 0, y1: 0, x2: 5, y2: 5 })
+    expect(defaultStage({ widthM: 5, lengthM: 5 })).toEqual(rectStage({ x1: 0, y1: 0, x2: 5, y2: 5 }))
   })
 
   it('moves the stage by its centre without shrinking it, sliding it along the wall instead', () => {
     const place = (x: number, y: number, widthM: number, depthM: number) =>
-      planReducer(testPlan, { type: 'placeStage', centre: { x, y }, widthM, depthM }).stage
+      stageBounds(planReducer(testPlan, { type: 'placeStage', centre: { x, y }, widthM, depthM }).stage)
     expect(place(10, 30, 8, 6)).toEqual({ x1: 6, y1: 27, x2: 14, y2: 33 })
     // Pushed past the left and back walls: same size, up against them.
     expect(place(-50, 99, 8, 6)).toEqual({ x1: 0, y1: 34, x2: 8, y2: 40 })
@@ -97,7 +98,7 @@ describe('room plan', () => {
     // A speaker in the middle of the stage, and one just off its front edge.
     const [inside, justOff] = [state.speakers[0].id, state.speakers[1].id]
     state = planReducer(state, { type: 'moveItem', id: inside, position: { x: 10, y: 20 } })
-    state = planReducer(state, { type: 'moveItem', id: justOff, position: { x: 10, y: testPlan.stage.y1 - 0.5 } })
+    state = planReducer(state, { type: 'moveItem', id: justOff, position: { x: 10, y: stageBounds(testPlan.stage).y1 - 0.5 } })
     const before = state
 
     const moved = planReducer(state, { type: 'placeStage', centre: { x: 12, y: 25 }, widthM: 8, depthM: 6 })
@@ -114,10 +115,10 @@ describe('room plan', () => {
 
   it('keeps edge speakers at the same place on the edge when the stage is resized', () => {
     const state = run(addMain, addMain, addMain, addMain)
-    // Drag the back-right corner out to make the stage twice as wide and twice as deep.
-    const { x1, y1, x2, y2 } = state.stage
-    const bigger = planReducer(state, { type: 'setStage', stage: { x1, y1, x2: x1 + 2 * (x2 - x1), y2: y1 + 2 * (y2 - y1) } })
-    const s = bigger.stage
+    // Make the stage twice as wide and twice as deep, from its front-left corner.
+    const { x1, y1, x2, y2 } = stageBounds(state.stage)
+    const bigger = planReducer(state, { type: 'setStage', stage: rectStage({ x1, y1, x2: x1 + 2 * (x2 - x1), y2: y1 + 2 * (y2 - y1) }) })
+    const s = stageBounds(bigger.stage)
     const middle = { x: (s.x1 + s.x2) / 2, y: (s.y1 + s.y2) / 2 }
     expect(bigger.speakers.map((sp) => sp.position)).toEqual([
       { x: middle.x, y: s.y1 },
@@ -129,7 +130,8 @@ describe('room plan', () => {
 
   it('points new speakers away from the middle of the stage, level', () => {
     const state = run(addMain, addMain, addMain, addMain, addDelay)
-    const centre = { x: (testPlan.stage.x1 + testPlan.stage.x2) / 2, y: (testPlan.stage.y1 + testPlan.stage.y2) / 2 }
+    const b = stageBounds(testPlan.stage)
+    const centre = { x: (b.x1 + b.x2) / 2, y: (b.y1 + b.y2) / 2 }
     for (const s of state.speakers) {
       expect(s.aimDeg).toBeCloseTo(bearingDeg(centre, s.position), 9)
       expect(s.tiltDeg).toBe(0)
@@ -149,14 +151,39 @@ describe('room plan', () => {
     expect(tiltProblem(-91)).toMatch(/Tilt/)
   })
 
+  it('swaps the stage to a starting shape in the same rectangle, and edits its corners', () => {
+    let state = planReducer(testPlan, { type: 'setStageShape', shape: 'l-shape' })
+    expect(stageBounds(state.stage)).toEqual(stageBounds(testPlan.stage))
+    expect(state.stage.points).toHaveLength(6)
+    state = planReducer(state, { type: 'addStageCorner', edgeIndex: 0 })
+    expect(state.stage.points).toHaveLength(7)
+    state = planReducer(state, { type: 'removeStageCorner', index: 1 })
+    expect(state.stage.points).toHaveLength(6)
+    const moved = planReducer(state, { type: 'moveStageCorner', index: 0, point: { x: 3, y: 15 } })
+    expect(moved.stage.points[0]).toEqual({ x: 3, y: 15 })
+    // A move that would cross edges, or a bad number, is refused.
+    expect(planReducer(state, { type: 'moveStageCorner', index: 4, point: { x: 30, y: 0 } })).toBe(state)
+    expect(planReducer(state, { type: 'moveStageCorner', index: 0, point: { x: Number.NaN, y: 1 } })).toBe(state)
+    expect(planReducer(state, { type: 'addStageCorner', edgeIndex: 99 })).toBe(state)
+  })
+
+  it('keeps a main on the stage edge when a corner of that edge is dragged', () => {
+    let state = run(addMain)
+    const main = state.speakers[0].position
+    // Drag the front-right corner (index 1) 2 m further right: the front edge gets longer.
+    const corner = state.stage.points[1]
+    state = planReducer(state, { type: 'moveStageCorner', index: 1, point: { x: corner.x + 2, y: corner.y } })
+    expect(state.speakers[0].position).toEqual({ x: main.x + 1, y: main.y })
+  })
+
   it('selects the stage like a speaker', () => {
     expect(planReducer(testPlan, { type: 'select', id: STAGE_ID }).selectedId).toBe(STAGE_ID)
   })
 
   it('moves the stage, keeps it in the room, and refuses a sliver', () => {
-    const set = (x1: number, y1: number, x2: number, y2: number) => planReducer(testPlan, { type: 'setStage', stage: { x1, y1, x2, y2 } }).stage
-    expect(set(14, 6, 6, 0)).toEqual({ x1: 6, y1: 0, x2: 14, y2: 6 })
-    expect(set(-3, 30, 8, 99)).toEqual({ x1: 0, y1: 30, x2: 8, y2: 40 })
+    const set = (x1: number, y1: number, x2: number, y2: number) => planReducer(testPlan, { type: 'setStage', stage: rectStage({ x1, y1, x2, y2 }) }).stage
+    expect(set(6, 0, 14, 6)).toEqual(rectStage({ x1: 6, y1: 0, x2: 14, y2: 6 }))
+    expect(stageBounds(set(-3, 30, 8, 99))).toEqual({ x1: 0, y1: 30, x2: 8, y2: 40 })
     expect(set(5, 5, 5.2, 10)).toEqual(testPlan.stage)
   })
 
@@ -221,7 +248,7 @@ describe('room plan', () => {
 
   it('squeezes the stage with the room, or starts it again in the middle if nothing is left', () => {
     // The stage (x 6–14, y 17–23) is cut by the new back wall at 20 m.
-    expect(planReducer(testPlan, { type: 'resizeRoom', widthM: 20, lengthM: 20 }).stage).toEqual({ x1: 6, y1: 17, x2: 14, y2: 20 })
+    expect(stageBounds(planReducer(testPlan, { type: 'resizeRoom', widthM: 20, lengthM: 20 }).stage)).toEqual({ x1: 6, y1: 17, x2: 14, y2: 20 })
     // At 10 m long the whole stage is outside, so it goes back to the middle.
     const small = { widthM: 20, lengthM: 10 }
     expect(planReducer(testPlan, { type: 'resizeRoom', ...small }).stage).toEqual(defaultStage(small))
@@ -285,7 +312,7 @@ describe('listeners and delay settings', () => {
 
   it('adds listeners named A, B, ... between the stage and the back wall, and shows the newest', () => {
     const state = run(addListener, addListener)
-    const { x1, x2, y2 } = testPlan.stage
+    const { x1, x2, y2 } = stageBounds(testPlan.stage)
     const y = y2 + 0.75 * (testPlan.room.lengthM - y2)
     expect(state.listeners.map((l) => [l.name, l.position])).toEqual([
       ['Listener A', { x: (x1 + x2) / 2, y }],

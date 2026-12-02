@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { combineLevelsDb } from '../acoustics/acoustics'
 import { levelSection, SECTION_TABLE_STEP_M, sectionTable } from './levelSection'
 import { levelsAtListener } from './results'
-import { DEFAULT_EAR_HEIGHT_M, initialPlanState, placeStage, type Listener, type PlacedSpeaker, type PlanState, type SpeakerRole } from './room'
+import { DEFAULT_EAR_HEIGHT_M, initialPlanState, type Listener, type PlacedSpeaker, type PlanState, type SpeakerRole } from './room'
+import { placeStage } from './stage'
 
 /** These tests are laid out for a 20 m × 40 m room and an 8 m × 6 m stage in the middle, whatever the app's defaults are. */
 const testRoom = { widthM: 20, lengthM: 40 }

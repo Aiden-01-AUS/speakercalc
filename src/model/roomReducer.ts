@@ -1,14 +1,8 @@
-import { bearingDeg, clampToRoom, wrapDeg, type Point } from '../acoustics/geometry'
+import { bearingDeg, clampToRoom, rectCentre, wrapDeg, type Point } from '../acoustics/geometry'
 import {
-  defaultStage,
   DEFAULT_EAR_HEIGHT_M,
   fitRect,
-  followStage,
-  rectCentre,
-  isOnStage,
-  placeStage,
   type AudienceArea,
-  type Rect,
   DEFAULT_SPEAKER_HEIGHT_M,
   heightProblem,
   MAX_POWER_W,
@@ -23,6 +17,21 @@ import {
   type SpeakerRole,
 } from './room'
 import { mergeLibrary, type SpeakerModel } from './speakerLibrary'
+import {
+  addCorner,
+  defaultStage,
+  fitStage,
+  followStage,
+  isOnStage,
+  moveCorner,
+  placeStage,
+  removeCorner,
+  shapePoints,
+  stageBounds,
+  stageSides,
+  type Stage,
+  type StageShape,
+} from './stage'
 
 /**
  * Every change to the room plan, as a pure function: old state and an
@@ -46,8 +55,12 @@ export type PlanAction =
   | { type: 'setHeight'; id: string; heightM: number }
   | { type: 'loadPlan'; state: PlanState }
   | { type: 'setAudienceArea'; area: AudienceArea | null }
-  | { type: 'setStage'; stage: Rect }
+  | { type: 'setStage'; stage: Stage }
   | { type: 'placeStage'; centre: Point; widthM: number; depthM: number }
+  | { type: 'setStageShape'; shape: StageShape }
+  | { type: 'moveStageCorner'; index: number; point: Point }
+  | { type: 'addStageCorner'; edgeIndex: number }
+  | { type: 'removeStageCorner'; index: number }
   | { type: 'setAim'; id: string; aimDeg: number }
   | { type: 'setTilt'; id: string; tiltDeg: number }
 
@@ -67,21 +80,17 @@ function nextName(speakers: readonly PlacedSpeaker[], role: SpeakerRole): string
 
 /** Where a new speaker appears, in metres, before the user drags it. */
 function startPosition(state: PlanState, role: SpeakerRole, mainsSoFar: number): Point {
-  const { x1, y1, x2, y2 } = state.stage
-  const centre = rectCentre(state.stage)
+  const { x1, x2, y2 } = stageBounds(state.stage)
+  const centre = rectCentre(stageBounds(state.stage))
   if (role === 'main') {
-    // At the middle of a stage edge: front (nearest y = 0), back, left, right.
-    const byOrder = [
-      { x: centre.x, y: y1 },
-      { x: centre.x, y: y2 },
-      { x: x1, y: centre.y },
-      { x: x2, y: centre.y },
-    ]
+    // On the stage edge at its front (nearest y = 0), back, left and right.
+    const sides = stageSides(state.stage)
+    const byOrder = [sides.front, sides.back, sides.left, sides.right]
     if (mainsSoFar < byOrder.length) return byOrder[mainsSoFar]
-    // Any more go along the front edge, 2 m further out each time, left then right of the middle.
+    // Any more go beside the front one, 2 m further out each time, left then right of the middle.
     const extra = mainsSoFar - byOrder.length
     const sideM = (Math.floor(extra / 2) + 1) * STEP_APART_M * (extra % 2 === 0 ? -1 : 1)
-    return { x: Math.min(Math.max(centre.x + sideM, x1), x2), y: y1 }
+    return { x: Math.min(Math.max(centre.x + sideM, x1), x2), y: sides.front.y }
   }
   // Delays start halfway between the back of the stage and the back wall, stepped apart.
   const delaysSoFar = state.speakers.length - mainsSoFar
@@ -93,8 +102,8 @@ function startPosition(state: PlanState, role: SpeakerRole, mainsSoFar: number):
  * stage, so mains face out into the audience and delays face away from
  * the stage. Straight along +y (0°) if it is in the very middle.
  */
-function startingAimDeg(stage: Rect, position: Point): number {
-  const centre = rectCentre(stage)
+function startingAimDeg(stage: Stage, position: Point): number {
+  const centre = rectCentre(stageBounds(stage))
   return centre.x === position.x && centre.y === position.y ? 0 : bearingDeg(centre, position)
 }
 
@@ -199,9 +208,10 @@ export function planReducer(state: PlanState, action: PlanAction): PlanState {
 
     case 'addListener': {
       // Three quarters of the way from the back of the stage to the back wall, stepped across.
-      const { y2 } = state.stage
+      const bounds = stageBounds(state.stage)
+      const { y2 } = bounds
       const position = clampToRoom(
-        { x: rectCentre(state.stage).x + state.listeners.length * STEP_APART_M, y: y2 + 0.75 * (state.room.lengthM - y2) },
+        { x: rectCentre(bounds).x + state.listeners.length * STEP_APART_M, y: y2 + 0.75 * (state.room.lengthM - y2) },
         state.room,
       )
       const listener: Listener = {
@@ -231,11 +241,32 @@ export function planReducer(state: PlanState, action: PlanAction): PlanState {
     case 'placeStage': {
       const { centre, widthM, depthM } = action
       if (![centre.x, centre.y, widthM, depthM].every(Number.isFinite)) return state
-      return withStage(state, placeStage(state.room, centre, widthM, depthM))
+      return withStage(state, placeStage(state.room, centre, widthM, depthM, state.stage))
     }
 
     case 'setStage': {
-      const stage = fitRect(action.stage, state.room)
+      const stage = fitStage(action.stage, state.room)
+      return stage ? withStage(state, stage) : state
+    }
+
+    case 'setStageShape': {
+      // The new shape fills the same rectangle as the old one.
+      const bounds = stageBounds(state.stage)
+      return withStage(state, { points: shapePoints(action.shape, bounds) })
+    }
+
+    case 'moveStageCorner': {
+      if (!Number.isFinite(action.point.x) || !Number.isFinite(action.point.y)) return state
+      const stage = moveCorner(state.stage, action.index, action.point, state.room)
+      return stage ? withStage(state, stage) : state
+    }
+
+    case 'addStageCorner':
+      if (action.edgeIndex < 0 || action.edgeIndex >= state.stage.points.length) return state
+      return withStage(state, addCorner(state.stage, action.edgeIndex))
+
+    case 'removeStageCorner': {
+      const stage = removeCorner(state.stage, action.index)
       return stage ? withStage(state, stage) : state
     }
 
@@ -278,7 +309,7 @@ export function planReducer(state: PlanState, action: PlanAction): PlanState {
       const listeners = state.listeners.map((l) => ({ ...l, position: clampToRoom(l.position, room) }))
       const audienceArea = state.audienceArea && fitRect(state.audienceArea, room)
       // A stage squeezed to a sliver by the new walls starts again in the middle.
-      const stage = fitRect(state.stage, room) ?? defaultStage(room)
+      const stage = fitStage(state.stage, room) ?? defaultStage(room)
       return withStage({ ...state, room, speakers, listeners, audienceArea }, stage)
     }
   }

@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useReducer, useState } from 'react'
 import { Plus, Printer, Ruler, Speaker, User, X } from 'lucide-react'
-import type { Point } from './acoustics/geometry'
+import { rectCentre, rectSize, type Point } from './acoustics/geometry'
 import { loadSavedPlan, savePlanLocally } from './model/autosave'
 import { bestDelays } from './model/bestDelay'
 import { coverageOf } from './model/coverage'
 import { levelMap, totalLevelAt } from './model/levelMap'
-import { initialPlanState, rectCentre, rectSize, STAGE_ID, temperatureProblem } from './model/room'
+import { initialPlanState, temperatureProblem } from './model/room'
 import { planReducer } from './model/roomReducer'
 import { DEFAULT_SNAP_STEP_M } from './model/snap'
+import { STAGE_ID, stageBounds } from './model/stage'
 import { ringStarts, shownSoundTimeMs, soundEndMs, soundRings } from './model/soundRings'
 import { Card } from './components/Card'
 import { CoveragePanel } from './components/CoveragePanel'
@@ -75,8 +76,8 @@ function App() {
 
   const selectedSpeaker = speakers.find((s) => s.id === state.selectedId) ?? null
   const selectedListener = state.listeners.find((l) => l.id === state.selectedId) ?? null
-  const stageSize = rectSize(stage)
-  const stageCentre = rectCentre(stage)
+  const stageSize = rectSize(stageBounds(stage))
+  const stageCentre = rectCentre(stageBounds(stage))
 
   return (
     <>

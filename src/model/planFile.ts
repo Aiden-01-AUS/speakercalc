@@ -1,10 +1,8 @@
-import { clampToRoom, wrapDeg, type Point } from '../acoustics/geometry'
+import { clampToRoom, wrapDeg, type Point, type Rect } from '../acoustics/geometry'
 import {
   DEFAULT_EAR_HEIGHT_M,
   DEFAULT_SPEAKER_HEIGHT_M,
-  defaultStage,
   fitRect,
-  frontWallStage,
   heightProblem,
   initialPlanState,
   MAX_POWER_W,
@@ -15,9 +13,9 @@ import {
   type Listener,
   type PlacedSpeaker,
   type PlanState,
-  type Rect,
 } from './room'
 import { parseSpeakerLibrary } from './speakerLibrary'
+import { defaultStage, fitStage, frontWallStage, rectStage, type Stage } from './stage'
 
 /**
  * Saving and loading a whole plan as JSON: for the browser's own storage
@@ -29,8 +27,10 @@ export const PLAN_FILE_APP = 'speaker-planner'
 /**
  * 2: the stage is a rectangle in the room. Version 1 plans had it along the front wall.
  * 3: speakers have an aim and a tilt. Older plans get 0° (along +y) and level.
+ * 4: the stage is any shape, saved as its corners ({ points: [{ x, y }, …] }).
+ *    Versions 2 and 3 saved a rectangle ({ x1, y1, x2, y2 }), read as 4 corners.
  */
-export const PLAN_FILE_VERSION = 3
+export const PLAN_FILE_VERSION = 4
 
 export interface PlanLoad {
   /** The loaded plan, or null if the file could not be used at all. */
@@ -208,12 +208,21 @@ function readArea(value: unknown, room: PlanState['room'], notes: string[]): Pla
   return area
 }
 
-function readStage(version: number, value: unknown, room: PlanState['room'], notes: string[]): Rect {
+/** The stage's corners from a version 4 file, kept inside the room. Null if missing, broken, too thin or crossing itself. */
+function readCorners(value: unknown, room: PlanState['room']): Stage | null {
+  if (!isObject(value) || !Array.isArray(value.points)) return null
+  const points = value.points.filter((p): p is Point => isObject(p) && isFiniteNumber(p.x) && isFiniteNumber(p.y))
+  if (points.length !== value.points.length) return null
+  return fitStage({ points: points.map((p) => ({ x: p.x, y: p.y })) }, room)
+}
+
+function readStage(version: number, value: unknown, room: PlanState['room'], notes: string[]): Stage {
   if (version < 2) {
     notes.push('This plan was made with the stage along the front edge, so it keeps a stage there: full width, 3 m deep.')
     return frontWallStage(room)
   }
-  const stage = readRect(value, room)
+  const rect = version < 4 ? readRect(value, room) : null
+  const stage = version < 4 ? rect && rectStage(rect) : readCorners(value, room)
   if (stage) return stage
   notes.push('The stage was missing or not valid, so it is back in the middle of the stadium.')
   return defaultStage(room)

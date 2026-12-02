@@ -1,7 +1,9 @@
 import type { Dispatch } from 'react'
 import { TriangleAlert } from 'lucide-react'
-import { rectCentre, STAGE_ID, type PlanState } from '../model/room'
+import { rectCentre } from '../acoustics/geometry'
+import type { PlanState } from '../model/room'
 import type { PlanAction } from '../model/roomReducer'
+import { STAGE_ID, stageBounds } from '../model/stage'
 import { warningsFor } from '../model/warnings'
 import { Card } from './Card'
 
@@ -12,7 +14,7 @@ interface Props {
 
 /** "In the stadium": the stage, every speaker and every listener, with where it is. Click one to select it. */
 export function ItemList({ state, dispatch }: Props) {
-  const stageCentre = rectCentre(state.stage)
+  const stageCentre = rectCentre(stageBounds(state.stage))
   const rows = [
     { id: STAGE_ID, name: 'Stage', swatch: 'stage', at: stageCentre, overLimit: false },
     ...state.speakers.map((s) => ({ id: s.id, name: s.name, swatch: s.role, at: s.position, overLimit: warningsFor(state.models, s).length > 0 })),

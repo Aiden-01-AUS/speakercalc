@@ -55,17 +55,24 @@ check it with a calculator.
   `powerW`, `sensitivityDb`, `temperatureC`.
 - Origin (0, 0) is the bottom-left corner of the room seen from above.
   x runs across the width, y runs along the length.
-- **Stage (agreed):** a rectangle in the room, 40 m × 40 m in the middle by
-  default, with the audience all round it. The user can move and resize it.
-  Spots on the stage or within 3 m of its edge are not seats: the coverage
-  score and best delay leave them out. The user adds a main or a delay
-  (separate buttons, any number of each). Mains 1 to 4 appear at the middle
-  of a stage edge (front, back, left, right); later mains go along the
-  front edge, 2 m further out each time, left then right of the middle.
-  Delays appear halfway between the stage and the back wall. Speakers on the stage (inside it or on its edge) move
-  with it, keeping their place on it when it is resized; everything else
-  stays put. Plans saved before this (plan file version 1) keep a
-  stage along the front wall, full width and 3 m deep.
+- **Stage (agreed):** any shape with straight edges (a polygon of 3 or more
+  corners), 40 m × 40 m rectangle in the middle by default, with the
+  audience all round it. The user can start from a shape (rectangle, round
+  with 24 corners, thrust, L-shape), drag corners, add a corner halfway
+  along an edge and remove corners (down to 3); edges may not cross. Width,
+  depth and centre (of the rectangle round it) stretch or move the whole
+  shape. Spots on the stage or within 3 m of any edge are not seats: the
+  coverage score and best delay leave them out. The user adds a main or a
+  delay (separate buttons, any number of each). Mains 1 to 4 appear on the
+  stage edge at its front, back, left and right, in line with the middle of
+  the rectangle round it; later mains go beside the front one, 2 m further
+  out each time, left then right. Delays appear halfway between the back of
+  the stage and the back wall. Speakers on the stage (inside it or on an
+  edge) move with it: on an edge they keep their share of the way along
+  that edge; inside, their place in the rectangle round it. Everything else
+  stays put. Plans saved before this (plan file version 1) keep a stage
+  along the front wall, full width and 3 m deep; versions 2 and 3 saved a
+  rectangle, read as 4 corners.
 - Height (z) is metres above the floor.
 - Calculate at full precision and round only for display. Show metres to
   2 decimal places, dB and ms to 1 decimal place and watts as whole numbers.

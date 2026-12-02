@@ -1012,11 +1012,10 @@ details.listen-for ul {
 }
 
 .room .stage-clearance {
-  fill: none;
+  fill: var(--muted);
   stroke: var(--muted);
-  stroke-width: 1.5px;
-  stroke-dasharray: 2 4;
-  vector-effect: non-scaling-stroke;
+  stroke-linejoin: round;
+  opacity: 0.14;
 }
 
 .stage-fields {
@@ -1045,7 +1044,7 @@ details.listen-for ul {
   stroke: var(--focus);
   stroke-width: 2px;
   vector-effect: non-scaling-stroke;
-  cursor: nwse-resize;
+  cursor: move;
 }
 
 .swatch.stage {
@@ -1406,6 +1405,29 @@ details.listen-for ul {
   }
 }
 
+/* Shaping the stage: + handles halfway along each edge add a corner */
+.room .stage-add circle {
+  fill: var(--floor);
+  stroke: var(--focus);
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
+}
+
+.room .stage-add path {
+  stroke: var(--focus);
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
+}
+
+.room .stage-add {
+  cursor: copy;
+}
+
+.room .stage-add:focus-visible circle,
+.room .stage-handle:focus-visible {
+  stroke-width: 3px;
+}
+
 /* Shown instead of a blank page if the app stops */
 .crash-screen {
   max-width: 36rem;
@@ -1434,4 +1456,30 @@ details.listen-for ul {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
+}
+
+/* Starting shapes for the stage */
+.shape-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-bottom: 0.4rem;
+}
+
+.field-label {
+  margin: 0 0 0.3rem;
+  font-size: 0.9rem;
+}
+
+.stage-corners summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.stage-corners ol {
+  margin: 0.3rem 0 0.5rem;
+  padding-left: 1.5rem;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
 }

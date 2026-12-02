@@ -1,12 +1,13 @@
 import { memo, useRef, type Dispatch, type KeyboardEvent, type PointerEvent } from 'react'
-import { distance, type Point } from '../acoustics/geometry'
+import { distance, rectCentre, rectSize, type Point } from '../acoustics/geometry'
 import type { BestDelays } from '../model/bestDelay'
 import type { Coverage } from '../model/coverage'
 import { bandIndex, type LevelMap } from '../model/levelMap'
-import { modelOf, rectCentre, rectSize, STAGE_CLEARANCE_M, STAGE_ID, type Listener, type PlacedSpeaker, type PlanState } from '../model/room'
+import { modelOf, type Listener, type PlacedSpeaker, type PlanState } from '../model/room'
 import type { PlanAction } from '../model/roomReducer'
 import { snapToGrid } from '../model/snap'
 import type { SoundRing } from '../model/soundRings'
+import { STAGE_CLEARANCE_M, STAGE_ID, stageBounds, stageLabelPoint, type Stage } from '../model/stage'
 import { warningsFor } from '../model/warnings'
 import { m } from './format'
 
@@ -54,7 +55,7 @@ function arrowMove(e: KeyboardEvent, stepM: number | null = null): Point | null 
 type Drag =
   | { kind: 'item'; id: string; grabOffset: Point }
   | { kind: 'stage'; grabOffset: Point; widthM: number; depthM: number }
-  | { kind: 'corner'; fixed: Point }
+  | { kind: 'corner'; index: number }
 
 /**
  * The room seen from above, drawn to scale.
@@ -98,16 +99,23 @@ export function RoomView({ state, dispatch, map = null, coverage = null, best = 
     if (!at) return
     e.stopPropagation()
     e.currentTarget.setPointerCapture(e.pointerId)
-    const centre = rectCentre(state.stage)
-    drag.current = { kind: 'stage', grabOffset: { x: centre.x - at.x, y: centre.y - at.y }, ...rectSize(state.stage) }
+    const bounds = stageBounds(state.stage)
+    const centre = rectCentre(bounds)
+    drag.current = { kind: 'stage', grabOffset: { x: centre.x - at.x, y: centre.y - at.y }, ...rectSize(bounds) }
     dispatch({ type: 'select', id: STAGE_ID })
   }
 
-  /** Drag one corner of the stage; the opposite corner stays put. */
-  function startCornerDrag(e: PointerEvent<SVGRectElement>, fixed: Point) {
+  /** Drag one corner of the stage; the others stay put. */
+  function startCornerDrag(e: PointerEvent<SVGElement>, index: number) {
     e.stopPropagation()
     e.currentTarget.setPointerCapture(e.pointerId)
-    drag.current = { kind: 'corner', fixed }
+    drag.current = { kind: 'corner', index }
+  }
+
+  /** Add a corner halfway along an edge, and carry straight on dragging it. */
+  function startAddCorner(e: PointerEvent<SVGElement>, edgeIndex: number) {
+    dispatch({ type: 'addStageCorner', edgeIndex })
+    startCornerDrag(e, edgeIndex + 1)
   }
 
   function moveDrag(e: PointerEvent) {
@@ -125,7 +133,7 @@ export function RoomView({ state, dispatch, map = null, coverage = null, best = 
     } else if (d.kind === 'stage') {
       dispatch({ type: 'placeStage', centre: { x: at.x + d.grabOffset.x, y: at.y + d.grabOffset.y }, widthM: d.widthM, depthM: d.depthM })
     } else {
-      dispatch({ type: 'setStage', stage: { x1: d.fixed.x, y1: d.fixed.y, x2: at.x, y2: at.y } })
+      dispatch({ type: 'moveStageCorner', index: d.index, point: snapped(at, e.altKey) })
     }
   }
 
@@ -137,8 +145,22 @@ export function RoomView({ state, dispatch, map = null, coverage = null, best = 
     const move = arrowMove(e)
     if (!move) return
     e.preventDefault()
-    const centre = rectCentre(state.stage)
-    dispatch({ type: 'placeStage', centre: { x: centre.x + move.x, y: centre.y + move.y }, ...rectSize(state.stage) })
+    const bounds = stageBounds(state.stage)
+    const centre = rectCentre(bounds)
+    dispatch({ type: 'placeStage', centre: { x: centre.x + move.x, y: centre.y + move.y }, ...rectSize(bounds) })
+  }
+
+  /** Arrow keys move a stage corner (a grid square at a time with snapping on); Delete removes it. */
+  function onCornerKey(e: KeyboardEvent, index: number) {
+    const move = arrowMove(e, snapStepM)
+    if (move) {
+      e.preventDefault()
+      const { x, y } = state.stage.points[index]
+      dispatch({ type: 'moveStageCorner', index, point: snapped({ x: x + move.x, y: y + move.y }) })
+    } else if (e.key === 'Delete' || e.key === 'Backspace') {
+      e.preventDefault()
+      dispatch({ type: 'removeStageCorner', index })
+    }
   }
 
   /** A position snapped to the grid, if snapping is on and not turned off for this move. */
@@ -164,8 +186,10 @@ export function RoomView({ state, dispatch, map = null, coverage = null, best = 
   const gridYs = range(step, lengthM, step)
   const marker = 0.9 * unit
   const font = 0.85 * unit
-  const stageSize = rectSize(state.stage)
-  const stageCentre = rectCentre(state.stage)
+  const stageBox = stageBounds(state.stage)
+  const stageSize = rectSize(stageBox)
+  const stageLabel = stageLabelPoint(state.stage)
+  const stagePath = polygonPath(state.stage, svgY)
   const selectedSpeaker = state.speakers.find((s) => s.id === state.selectedId)
   const selectedModel = selectedSpeaker && modelOf(state.models, selectedSpeaker)
 
@@ -175,7 +199,7 @@ export function RoomView({ state, dispatch, map = null, coverage = null, best = 
       className={`room${map ? ' with-map' : ''}`}
       viewBox={`${-margin} ${-margin} ${widthM + 2 * margin} ${lengthM + 2 * margin}`}
       role="group"
-      aria-label={`Stadium, ${widthM.toFixed(2)} m wide and ${lengthM.toFixed(2)} m long, stage from ${m(state.stage.x1)} to ${m(state.stage.x2)} across and ${m(state.stage.y1)} to ${m(state.stage.y2)} along`}
+      aria-label={`Stadium, ${widthM.toFixed(2)} m wide and ${lengthM.toFixed(2)} m long, stage from ${m(stageBox.x1)} to ${m(stageBox.x2)} across and ${m(stageBox.y1)} to ${m(stageBox.y2)} along`}
       onPointerMove={moveDrag}
       onPointerUp={endDrag}
       onPointerCancel={endDrag}
@@ -198,28 +222,22 @@ export function RoomView({ state, dispatch, map = null, coverage = null, best = 
       ))}
       <rect className="walls" x={0} y={0} width={widthM} height={lengthM} />
 
-      {/* Stage: a block on the floor plan. Drag to move; when selected, drag a corner to resize. */}
+      {/* Stage: any shape on the floor plan. Drag to move; when selected, drag a corner to reshape it. */}
       <g
         className={`stage-item${state.selectedId === STAGE_ID ? ' selected' : ''}`}
         tabIndex={0}
         role="button"
-        aria-label={`Stage, ${m(stageSize.widthM)} across by ${m(stageSize.depthM)} along. Drag or use the arrow keys to move it.`}
+        aria-label={`Stage, ${state.stage.points.length} corners, ${m(stageSize.widthM)} across by ${m(stageSize.depthM)} along. Drag or use the arrow keys to move it.`}
         aria-pressed={state.selectedId === STAGE_ID}
         onPointerDown={startStageDrag}
         onFocus={() => dispatch({ type: 'select', id: STAGE_ID })}
         onKeyDown={onStageKey}
       >
-        <rect
-          className="stage"
-          x={state.stage.x1}
-          y={svgY(state.stage.y2)}
-          width={stageSize.widthM}
-          height={stageSize.depthM}
-        />
+        <path className="stage" d={stagePath} />
         <text
           className="label stage-label"
-          x={stageCentre.x}
-          y={svgY(stageCentre.y)}
+          x={stageLabel.x}
+          y={svgY(stageLabel.y)}
           fontSize={font}
           dominantBaseline="middle"
           textAnchor="middle"
@@ -249,18 +267,10 @@ export function RoomView({ state, dispatch, map = null, coverage = null, best = 
         (0, 0)
       </text>
 
-      {/* Where seats start: 3 m out from the stage (shown with the audience area) */}
+      {/* Where seats start: a band 3 m wide all round the stage (shown with the audience area).
+          The stage outline drawn with a pen 6 m wide reaches exactly 3 m out, rounded at the corners. */}
       {state.audienceArea && (
-        <rect
-          className="stage-clearance"
-          aria-hidden="true"
-          x={state.stage.x1 - STAGE_CLEARANCE_M}
-          y={svgY(state.stage.y2 + STAGE_CLEARANCE_M)}
-          width={stageSize.widthM + 2 * STAGE_CLEARANCE_M}
-          height={stageSize.depthM + 2 * STAGE_CLEARANCE_M}
-          rx={STAGE_CLEARANCE_M}
-          clipPath="url(#room-clip)"
-        />
+        <path className="stage-clearance" aria-hidden="true" d={stagePath} strokeWidth={2 * STAGE_CLEARANCE_M} clipPath="url(#room-clip)" />
       )}
 
       {/* Audience area: dashed outline */}
@@ -443,20 +453,51 @@ export function RoomView({ state, dispatch, map = null, coverage = null, best = 
         )
       })}
 
-      {/* Corner handles on the selected stage, above everything so they can always be grabbed */}
-      {state.selectedId === STAGE_ID &&
-        stageCorners(state.stage).map((c) => (
-          <rect
-            key={c.name}
-            className="stage-handle"
-            aria-label={`Resize the stage from its ${c.name} corner`}
-            x={c.at.x - (marker * 0.7) / 2}
-            y={svgY(c.at.y) - (marker * 0.7) / 2}
-            width={marker * 0.7}
-            height={marker * 0.7}
-            onPointerDown={(e) => startCornerDrag(e, c.fixed)}
-          />
-        ))}
+      {/* Handles on the selected stage, above everything so they can always be grabbed:
+          a square on each corner, and a + halfway along each edge to add a corner there. */}
+      {state.selectedId === STAGE_ID && (
+        <g className="stage-handles">
+          {state.stage.points.map((p, i) => {
+            const next = state.stage.points[(i + 1) % state.stage.points.length]
+            const mid = { x: (p.x + next.x) / 2, y: (p.y + next.y) / 2 }
+            const r = marker * 0.32
+            return (
+              <g
+                key={`add-${i}`}
+                className="stage-add"
+                tabIndex={0}
+                role="button"
+                aria-label={`Add a stage corner between corners ${i + 1} and ${((i + 1) % state.stage.points.length) + 1}`}
+                onPointerDown={(e) => startAddCorner(e, i)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault()
+                    dispatch({ type: 'addStageCorner', edgeIndex: i })
+                  }
+                }}
+              >
+                <circle cx={mid.x} cy={svgY(mid.y)} r={r} />
+                <path d={`M ${mid.x - r * 0.55} ${svgY(mid.y)} H ${mid.x + r * 0.55} M ${mid.x} ${svgY(mid.y) - r * 0.55} V ${svgY(mid.y) + r * 0.55}`} />
+              </g>
+            )
+          })}
+          {state.stage.points.map((p, i) => (
+            <rect
+              key={`corner-${i}`}
+              className="stage-handle"
+              tabIndex={0}
+              role="button"
+              aria-label={`Stage corner ${i + 1} of ${state.stage.points.length}, ${m(p.x)} across, ${m(p.y)} along. Drag or use the arrow keys to move it; Delete removes it.`}
+              x={p.x - (marker * 0.7) / 2}
+              y={svgY(p.y) - (marker * 0.7) / 2}
+              width={marker * 0.7}
+              height={marker * 0.7}
+              onPointerDown={(e) => startCornerDrag(e, i)}
+              onKeyDown={(e) => onCornerKey(e, i)}
+            />
+          ))}
+        </g>
+      )}
 
       {/* Listeners */}
       {state.listeners.map((l) => {
@@ -543,14 +584,9 @@ function wedgePath(centre: Point, aimDeg: number, coverageDeg: number, r: number
   return `M ${centre.x} ${centre.y} L ${centre.x + a.x} ${centre.y + a.y} A ${r} ${r} 0 ${large} 1 ${centre.x + b.x} ${centre.y + b.y} Z`
 }
 
-/** The stage's four corners, each with the corner opposite it (which stays put while that corner is dragged). */
-function stageCorners({ x1, y1, x2, y2 }: PlanState['stage']) {
-  return [
-    { at: { x: x1, y: y1 }, fixed: { x: x2, y: y2 }, name: 'front left' },
-    { at: { x: x2, y: y1 }, fixed: { x: x1, y: y2 }, name: 'front right' },
-    { at: { x: x1, y: y2 }, fixed: { x: x2, y: y1 }, name: 'back left' },
-    { at: { x: x2, y: y2 }, fixed: { x: x1, y: y1 }, name: 'back right' },
-  ]
+/** The stage outline as an SVG path, in SVG units (y flipped by svgY). */
+function polygonPath(stage: Stage, svgY: (yM: number) => number): string {
+  return `${stage.points.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${svgY(p.y)}`).join(' ')} Z`
 }
 
 function range(start: number, endExclusive: number, step: number): number[] {

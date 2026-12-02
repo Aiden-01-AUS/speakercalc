@@ -1,7 +1,7 @@
 import { combineLevelsDb } from '../acoustics/acoustics'
-import type { Point } from '../acoustics/geometry'
+import { rectSize, type Point, type Rect } from '../acoustics/geometry'
 import { speakerLevelAt } from './speakerLevel'
-import { DEFAULT_EAR_HEIGHT_M, modelOf, rectSize, type PlanState, type Rect } from './room'
+import { DEFAULT_EAR_HEIGHT_M, modelOf, type PlanState } from './room'
 
 /**
  * The loudness map: the combined level at the centre of every square on a

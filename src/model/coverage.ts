@@ -1,6 +1,7 @@
 import type { Point } from '../acoustics/geometry'
 import { gridSpots, totalLevelAt } from './levelMap'
-import { isSeat, type AudienceArea, type PlanState } from './room'
+import type { AudienceArea, PlanState } from './room'
+import { isSeat } from './stage'
 
 /**
  * Coverage score: how even the level is across the audience area. Samples

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import handCalculations from '../acoustics/hand-calculations.json'
-import { initialPlanState, type PlanState, placeStage } from './room'
+import { initialPlanState, type PlanState } from './room'
+import { placeStage } from './stage'
 import { BAND_COUNT, bandIndex, bandTopDb, levelMap, mapStepM, MAX_MAP_CELLS, totalLevelAt } from './levelMap'
 
 /** These tests are laid out for a 20 m × 40 m room and an 8 m × 6 m stage in the middle, whatever the app's defaults are. */

@@ -1,12 +1,13 @@
-import { clampToRoom, type Point, type RoomSize } from '../acoustics/geometry'
-import { rectCentre, type Rect } from './room'
+import { clampToRoom, rectCentre, type Point, type RoomSize } from '../acoustics/geometry'
+import { stageBounds, type Stage } from './stage'
 
 /**
  * Snap to grid: dragged speakers and listeners land on the nearest grid
- * corner. The stage's edges and centre lines count as snap lines too, so a
- * main can be put back exactly on a stage edge (and then moves with the
- * stage). The walls count as well, so a spot near a wall lands on it.
- * Positions are in metres.
+ * corner. The lines through the stage's corners and through its middle
+ * count as snap lines too, so a main can be put back exactly on a stage
+ * corner line or the middle of an edge (and then moves with the stage).
+ * The walls count as well, so a spot near a wall lands on it. Positions
+ * are in metres.
  */
 
 /** Snap spacings the user can pick, in metres. */
@@ -22,12 +23,12 @@ function snapAxis(value: number, stepM: number, lines: readonly number[]): numbe
 }
 
 /** The nearest grid corner (or stage line, or wall) to a point, kept inside the room. */
-export function snapToGrid(point: Point, stepM: number, room: RoomSize, stage: Rect): Point {
-  const centre = rectCentre(stage)
+export function snapToGrid(point: Point, stepM: number, room: RoomSize, stage: Stage): Point {
+  const centre = rectCentre(stageBounds(stage))
   return clampToRoom(
     {
-      x: snapAxis(point.x, stepM, [0, room.widthM, stage.x1, centre.x, stage.x2]),
-      y: snapAxis(point.y, stepM, [0, room.lengthM, stage.y1, centre.y, stage.y2]),
+      x: snapAxis(point.x, stepM, [0, room.widthM, centre.x, ...stage.points.map((p) => p.x)]),
+      y: snapAxis(point.y, stepM, [0, room.lengthM, centre.y, ...stage.points.map((p) => p.y)]),
     },
     room,
   )

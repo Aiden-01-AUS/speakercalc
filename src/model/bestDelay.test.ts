@@ -4,7 +4,8 @@ import { arrivalGapMs, delayTime } from '../acoustics/acoustics'
 import { distance3d, type Point } from '../acoustics/geometry'
 import { bestDelays, ECHO_LIMIT_MS } from './bestDelay'
 import { gridSpots } from './levelMap'
-import { DEFAULT_EAR_HEIGHT_M, initialPlanState, type PlacedSpeaker, type PlanState, type SpeakerRole, placeStage } from './room'
+import { DEFAULT_EAR_HEIGHT_M, initialPlanState, type PlacedSpeaker, type PlanState, type SpeakerRole } from './room'
+import { placeStage } from './stage'
 
 /** These tests are laid out for a 20 m × 40 m room and an 8 m × 6 m stage in the middle, whatever the app's defaults are. */
 const testRoom = { widthM: 20, lengthM: 40 }

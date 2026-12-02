@@ -78,3 +78,28 @@ export function offAxisAngles(speaker: Point, speakerHeightM: number, aim: Aim, 
   const elevationDeg = (Math.atan2(pointHeightM - speakerHeightM, floorM) * 180) / Math.PI
   return { horizontalOffDeg, verticalOffDeg: Math.abs(elevationDeg - aim.tiltDeg), elevationDeg }
 }
+
+/** A rectangle lined up with the room, in metres: x1 ≤ x2 across, y1 ≤ y2 along. */
+export interface Rect {
+  x1: number
+  y1: number
+  x2: number
+  y2: number
+}
+
+/** The middle of a rectangle, in metres. */
+export function rectCentre(rect: Rect): Point {
+  return { x: (rect.x1 + rect.x2) / 2, y: (rect.y1 + rect.y2) / 2 }
+}
+
+/** A rectangle's size, in metres: across (x) and along (y). */
+export function rectSize(rect: Rect): { widthM: number; depthM: number } {
+  return { widthM: rect.x2 - rect.x1, depthM: rect.y2 - rect.y1 }
+}
+
+/** Distance across the floor from a point to the nearest part of a rectangle, in metres. 0 if inside. */
+export function distanceToRect(rect: Rect, point: Point): number {
+  const dx = Math.max(rect.x1 - point.x, 0, point.x - rect.x2)
+  const dy = Math.max(rect.y1 - point.y, 0, point.y - rect.y2)
+  return Math.hypot(dx, dy)
+}
