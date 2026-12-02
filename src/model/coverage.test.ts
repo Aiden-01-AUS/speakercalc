@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { coverageOf, coverageVerdict } from './coverage'
-import { defaultStage, defaultAudienceArea, distanceToRect, initialPlanState, isSeat, STAGE_CLEARANCE_M, type PlacedSpeaker, type PlanState } from './room'
+import { defaultAudienceArea, distanceToRect, initialPlanState, isSeat, STAGE_CLEARANCE_M, type PlacedSpeaker, type PlanState, placeStage } from './room'
 import { planReducer } from './roomReducer'
 
-/** These tests are laid out for a 20 m × 40 m room with the stage in the middle, whatever the app's default size is. */
+/** These tests are laid out for a 20 m × 40 m room and an 8 m × 6 m stage in the middle, whatever the app's defaults are. */
 const testRoom = { widthM: 20, lengthM: 40 }
-const testPlan: PlanState = { ...initialPlanState, room: testRoom, stage: defaultStage(testRoom) }
+const testPlan: PlanState = { ...initialPlanState, room: testRoom, stage: placeStage(testRoom, { x: 10, y: 20 }, 8, 6) }
 
 const model = initialPlanState.models[0]
 function speaker(id: string, x: number, y: number, powerW = 100): PlacedSpeaker {

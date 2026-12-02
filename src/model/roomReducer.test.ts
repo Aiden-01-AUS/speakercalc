@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { STAGE_ID, DEFAULT_STAGE_DEPTH_M, DEFAULT_STAGE_WIDTH_M, defaultStage, DEFAULT_ROOM_LENGTH_M, DEFAULT_ROOM_WIDTH_M, initialPlanState, roomSizeProblem, type PlanState } from './room'
+import { STAGE_ID, DEFAULT_STAGE_DEPTH_M, DEFAULT_STAGE_WIDTH_M, defaultStage, DEFAULT_ROOM_LENGTH_M, DEFAULT_ROOM_WIDTH_M, initialPlanState, roomSizeProblem, type PlanState, placeStage } from './room'
 import { planReducer, type PlanAction } from './roomReducer'
 
-/** These tests are laid out for a 20 m × 40 m room with the stage in the middle, whatever the app's default size is. */
+/** These tests are laid out for a 20 m × 40 m room and an 8 m × 6 m stage in the middle, whatever the app's defaults are. */
 const testRoom = { widthM: 20, lengthM: 40 }
-const testPlan: PlanState = { ...initialPlanState, room: testRoom, stage: defaultStage(testRoom) }
+const testPlan: PlanState = { ...initialPlanState, room: testRoom, stage: placeStage(testRoom, { x: 10, y: 20 }, 8, 6) }
 
 function run(...actions: PlanAction[]): PlanState {
   return actions.reduce(planReducer, testPlan)
@@ -39,10 +39,10 @@ describe('room plan', () => {
     expect(state.speakers[4].position).toEqual({ x: middle.x, y: (y2 + testPlan.room.lengthM) / 2 })
   })
 
-  it('starts with an 8 m × 6 m stage in the middle of the room', () => {
-    const { x1, y1, x2, y2 } = testPlan.stage
+  it('starts with a default-size stage in the middle of the room', () => {
+    const { x1, y1, x2, y2 } = initialPlanState.stage
     expect([x2 - x1, y2 - y1]).toEqual([DEFAULT_STAGE_WIDTH_M, DEFAULT_STAGE_DEPTH_M])
-    expect([(x1 + x2) / 2, (y1 + y2) / 2]).toEqual([testPlan.room.widthM / 2, testPlan.room.lengthM / 2])
+    expect([(x1 + x2) / 2, (y1 + y2) / 2]).toEqual([initialPlanState.room.widthM / 2, initialPlanState.room.lengthM / 2])
     // A room smaller than the stage gets a stage as big as the room.
     expect(defaultStage({ widthM: 5, lengthM: 5 })).toEqual({ x1: 0, y1: 0, x2: 5, y2: 5 })
   })

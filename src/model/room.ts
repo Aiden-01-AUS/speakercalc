@@ -90,13 +90,13 @@ export type AudienceArea = Rect
 export const MIN_AREA_SIDE_M = 0.5
 
 /** Size of a new stage, in metres: across (x) and along (y). */
-export const DEFAULT_STAGE_WIDTH_M = 8
-export const DEFAULT_STAGE_DEPTH_M = 6
+export const DEFAULT_STAGE_WIDTH_M = 40
+export const DEFAULT_STAGE_DEPTH_M = 40
 
 /** Spots on the stage, or this close to its edge, are not seats, in metres. */
 export const STAGE_CLEARANCE_M = 3
 
-/** A new stage: 8 m × 6 m in the middle of the room (smaller if the room is). */
+/** A new stage: 40 m × 40 m in the middle of the room (smaller if the room is). */
 export function defaultStage(room: RoomSize): Rect {
   const widthM = Math.min(DEFAULT_STAGE_WIDTH_M, room.widthM)
   const depthM = Math.min(DEFAULT_STAGE_DEPTH_M, room.lengthM)

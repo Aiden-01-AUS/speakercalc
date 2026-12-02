@@ -55,7 +55,7 @@ check it with a calculator.
   `powerW`, `sensitivityDb`, `temperatureC`.
 - Origin (0, 0) is the bottom-left corner of the room seen from above.
   x runs across the width, y runs along the length.
-- **Stage (agreed):** a rectangle in the room, 8 m × 6 m in the middle by
+- **Stage (agreed):** a rectangle in the room, 40 m × 40 m in the middle by
   default, with the audience all round it. The user can move and resize it.
   Spots on the stage or within 3 m of its edge are not seats: the coverage
   score and best delay leave them out. New mains appear at the middle of a
