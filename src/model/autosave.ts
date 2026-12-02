@@ -30,3 +30,12 @@ export function savePlanLocally(state: PlanState): void {
     // Storage full or blocked: the plan still works, it just won't survive a reload.
   }
 }
+
+/** Forget the plan saved in this browser, so the next start is fresh. Quietly does nothing if storage is unavailable. */
+export function clearSavedPlan(): void {
+  try {
+    localStorage.removeItem(STORAGE_KEY)
+  } catch {
+    // Storage blocked: nothing to clear.
+  }
+}
