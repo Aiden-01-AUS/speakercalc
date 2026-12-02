@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clampToRoom, distance } from './geometry'
+import { clampToRoom, distance, distance3d } from './geometry'
 
 describe('distance', () => {
   it('is 5 m across a 3 m by 4 m right triangle', () => {
@@ -38,5 +38,19 @@ describe('clampToRoom', () => {
 
   it('keeps points on the walls', () => {
     expect(clampToRoom({ x: 0, y: 40 }, room)).toEqual({ x: 0, y: 40 })
+  })
+})
+
+describe('distance3d', () => {
+  it('is 13 m for 3 m across, 4 m along and 12 m up', () => {
+    expect(distance3d({ x: 0, y: 0 }, 0, { x: 3, y: 4 }, 12)).toBeCloseTo(13, 9)
+  })
+
+  it('is the floor distance when both heights are the same', () => {
+    expect(distance3d({ x: 0, y: 0 }, 1.2, { x: 3, y: 4 }, 1.2)).toBeCloseTo(5, 9)
+  })
+
+  it('works out the plan example: 8 m across the floor, 3.0 m speaker, 1.2 m ear', () => {
+    expect(distance3d({ x: 0, y: 0 }, 3, { x: 0, y: 8 }, 1.2)).toBeCloseTo(Math.sqrt(64 + 1.8 ** 2), 9)
   })
 })

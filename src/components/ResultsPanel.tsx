@@ -41,7 +41,7 @@ export function ResultsPanel({ state, dispatch }: Props) {
         <User size={18} aria-hidden="true" /> {listener.name}
       </h2>
       <p className="hint">
-        {m(listener.position.x)} across, {m(listener.position.y)} from the stage
+        {m(listener.position.x)} across, {m(listener.position.y)} from the stage, ears {m(listener.heightM)} up
       </p>
 
       <p className="big-label">

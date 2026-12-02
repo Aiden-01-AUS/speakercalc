@@ -1,6 +1,6 @@
 import { combineLevelsDb, splAtDistanceDb } from '../acoustics/acoustics'
-import { distance, type Point } from '../acoustics/geometry'
-import type { PlanState } from './room'
+import { distance3d, type Point } from '../acoustics/geometry'
+import { DEFAULT_EAR_HEIGHT_M, type PlanState } from './room'
 
 /**
  * The loudness map: the combined level at the centre of every square on a
@@ -44,11 +44,14 @@ export function mapStepM(widthM: number, lengthM: number): number {
   return MAP_STEPS_M.find((step) => Math.ceil(widthM / step) * Math.ceil(lengthM / step) <= MAX_MAP_CELLS) ?? 5
 }
 
-/** Combined level from every speaker at one point in the room, in dB. Null if none is playing. */
-export function totalLevelAt(state: PlanState, point: Point): number | null {
+/**
+ * Combined level from every speaker at one point in the room, in dB, heard
+ * at an ear height (default: a seated listener). Null if none is playing.
+ */
+export function totalLevelAt(state: PlanState, point: Point, earHeightM = DEFAULT_EAR_HEIGHT_M): number | null {
   const levels = state.speakers.map((s) => {
     const model = state.models.find((m) => m.id === s.modelId)
-    return model ? splAtDistanceDb(model.sensitivityDb, s.powerW, distance(s.position, point)) : null
+    return model ? splAtDistanceDb(model.sensitivityDb, s.powerW, distance3d(s.position, s.heightM, point, earHeightM)) : null
   })
   return combineLevelsDb(levels)
 }

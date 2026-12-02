@@ -36,3 +36,11 @@ export function clampToRoom(point: Point, room: RoomSize): Point {
     y: Math.min(Math.max(point.y, 0), room.lengthM),
   }
 }
+
+/**
+ * Straight-line distance in 3D, in metres: √(Δx² + Δy² + Δz²).
+ * Positions are on the floor plan; heights are metres above the floor.
+ */
+export function distance3d(a: Point, aHeightM: number, b: Point, bHeightM: number): number {
+  return Math.hypot(b.x - a.x, b.y - a.y, bHeightM - aHeightM)
+}

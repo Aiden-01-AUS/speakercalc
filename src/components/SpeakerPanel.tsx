@@ -1,6 +1,6 @@
 import { useId, useState, type Dispatch } from 'react'
 import { TriangleAlert, Trash2 } from 'lucide-react'
-import type { PlacedSpeaker, SpeakerRole } from '../model/room'
+import { heightProblem, type PlacedSpeaker, type SpeakerRole } from '../model/room'
 import type { PlanAction } from '../model/roomReducer'
 import { modelLabel, type SpeakerModel } from '../model/speakerLibrary'
 import { speakerWarnings } from '../model/warnings'
@@ -42,7 +42,7 @@ export function SpeakerPanel({ speaker, models, dispatch }: Props) {
           </div>
         </div>
       )}
-      <PositionFields id={id} x={position.x} y={position.y} dispatch={dispatch} />
+      <PositionFields id={id} x={position.x} y={position.y} heightM={speaker.heightM} heightLabel="Height (m)" dispatch={dispatch} />
       <button type="button" className="danger" onClick={() => dispatch({ type: 'removeItem', id })}>
         <Trash2 size={16} aria-hidden="true" /> Remove speaker
       </button>
@@ -51,13 +51,40 @@ export function SpeakerPanel({ speaker, models, dispatch }: Props) {
   )
 }
 
-/** Exact x and y boxes for a speaker or listener, in metres. */
-export function PositionFields({ id, x, y, dispatch }: { id: string; x: number; y: number; dispatch: Dispatch<PlanAction> }) {
+interface PositionProps {
+  id: string
+  x: number
+  y: number
+  heightM: number
+  /** "Height (m)" for a speaker, "Ear height (m)" for a listener. */
+  heightLabel: string
+  dispatch: Dispatch<PlanAction>
+}
+
+/** Exact position boxes for a speaker or listener, in metres: across, from the stage, and height. */
+export function PositionFields({ id, x, y, heightM, heightLabel, dispatch }: PositionProps) {
+  const [problem, setProblem] = useState<string | null>(null)
   return (
-    <div className="pair">
-      <NumberField label="Across, x (m)" value={x} onCommit={(nx) => dispatch({ type: 'moveItem', id, position: { x: nx, y } })} />
-      <NumberField label="From stage, y (m)" value={y} onCommit={(ny) => dispatch({ type: 'moveItem', id, position: { x, y: ny } })} />
-    </div>
+    <>
+      <div className="pair">
+        <NumberField label="Across, x (m)" value={x} onCommit={(nx) => dispatch({ type: 'moveItem', id, position: { x: nx, y } })} />
+        <NumberField label="From stage, y (m)" value={y} onCommit={(ny) => dispatch({ type: 'moveItem', id, position: { x, y: ny } })} />
+      </div>
+      <NumberField
+        label={heightLabel}
+        value={heightM}
+        onCommit={(h) => {
+          const why = heightProblem(h)
+          setProblem(why)
+          if (why === null) dispatch({ type: 'setHeight', id, heightM: h })
+        }}
+      />
+      {problem && (
+        <p className="problem" role="alert">
+          {problem}
+        </p>
+      )}
+    </>
   )
 }
 

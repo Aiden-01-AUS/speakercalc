@@ -23,7 +23,7 @@ const term = (v: number) => v.toFixed(2)
 const ASSUMPTIONS = [
   'Open air (free field): walls, floor and ceiling do not reflect sound, and there is no reverb. Real rooms are usually a little louder at the back than this predicts.',
   'Each speaker is a point that sends sound equally in every direction. Coverage angles are stored but not used.',
-  'The plan is flat, seen from above. Speaker and ear heights are ignored.',
+  'Distances are 3D: across the floor plan and up from speaker to ear height. The loudness map is worked out at a seated ear height of 1.2 m.',
   'Distances under 1 m are treated as 1 m. A speaker at 0 W makes no sound.',
   'Levels from several speakers add as powers (the sounds arrive at slightly different times), not as perfectly in-step waves.',
   'Each delay is lined up with the main speaker nearest that listener. One precedence offset is used for the whole room.',
@@ -52,6 +52,7 @@ export function WorkedSheet({ state, map = null }: Props) {
       <section>
         <h2>Formulas used</h2>
         <ul className="formulas">
+          <li>Distance: √(floor distance² + height difference²), from speaker to ear.</li>
           <li>Speed of sound: c = 331.3 + 0.606 × T. At {state.temperatureC.toFixed(1)} °C, c = {c.toFixed(2)} m/s.</li>
           <li>Level from one speaker: SPL = sensitivity + 10 × log10(power) − 20 × log10(distance).</li>
           <li>Combining speakers: total = 10 × log10(10^(L1/10) + 10^(L2/10) + …).</li>
@@ -80,6 +81,7 @@ export function WorkedSheet({ state, map = null }: Props) {
                 <th>Power</th>
                 <th>Rated</th>
                 <th>Position (x, y)</th>
+                <th>Height</th>
               </tr>
             </thead>
             <tbody>
@@ -99,6 +101,7 @@ export function WorkedSheet({ state, map = null }: Props) {
                     <td>
                       {m(s.position.x)}, {m(s.position.y)}
                     </td>
+                    <td>{m(s.heightM)}</td>
                   </tr>
                 )
               })}
@@ -121,15 +124,17 @@ export function WorkedSheet({ state, map = null }: Props) {
         return (
           <section key={listener.id} className="sheet-listener">
             <h2>
-              {listener.name}, at {m(listener.position.x)} across, {m(listener.position.y)} from the stage
+              {listener.name}, at {m(listener.position.x)} across, {m(listener.position.y)} from the stage, ears {m(listener.heightM)} up
             </h2>
 
             <h3>Level from each speaker</h3>
             <ol className="steps">
               {levels.rows.map((r) => (
                 <li key={r.speaker.id}>
-                  <strong>{r.speaker.name}</strong> ({r.model?.model ?? 'unknown model'}, {Math.round(r.speaker.powerW)} W), {m(r.distanceM)} away
-                  {r.usedDistanceM !== r.distanceM && `, treated as ${m(r.usedDistanceM)}`}:
+                  <strong>{r.speaker.name}</strong> ({r.model?.model ?? 'unknown model'}, {Math.round(r.speaker.powerW)} W, {m(r.speaker.heightM)} high):
+                  <br />
+                  distance = √({term(r.floorDistanceM)}² + {term(Math.abs(r.heightDiffM))}²) = {m(r.distanceM)}
+                  {r.usedDistanceM !== r.distanceM && `, treated as ${m(r.usedDistanceM)}`}
                   <br />
                   {r.splDb === null || r.powerGainDb === null || !r.model ? (
                     <>No sound (the speaker is off or its model is missing).</>

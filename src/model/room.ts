@@ -32,12 +32,24 @@ export function startingPowerW(model: SpeakerModel): number {
   return Math.max(1, Math.round(model.powerContinuousW * STARTING_POWER_FRACTION))
 }
 
+/** Height of a new speaker above the floor, in metres (on a stand). */
+export const DEFAULT_SPEAKER_HEIGHT_M = 2.5
+
+/** Height of a new listener's ears above the floor, in metres (seated). */
+export const DEFAULT_EAR_HEIGHT_M = 1.2
+
+/** Height limits for speakers and listeners, in metres above the floor. */
+export const MIN_HEIGHT_M = 0
+export const MAX_HEIGHT_M = 20
+
 /** A speaker placed in the room. Each one picks its own model and power. */
 export interface PlacedSpeaker {
   id: string
   name: string
   /** Position in metres from the bottom-left corner. The stage is at y = 0. */
   position: Point
+  /** Height above the floor, in metres. */
+  heightM: number
   role: SpeakerRole
   /** The id of a model in the library. */
   modelId: string
@@ -51,6 +63,8 @@ export interface Listener {
   name: string
   /** Position in metres from the bottom-left corner. The stage is at y = 0. */
   position: Point
+  /** Ear height above the floor, in metres. */
+  heightM: number
 }
 
 /** Air temperature limits the user can set, in °C. */
@@ -123,6 +137,14 @@ export function roomSizeProblem(widthM: number, lengthM: number): string | null 
     if (value < MIN_ROOM_M || value > MAX_ROOM_M) {
       return `${label} must be between ${MIN_ROOM_M} and ${MAX_ROOM_M} m.`
     }
+  }
+  return null
+}
+
+/** Why a height is not allowed, or null if it is fine. */
+export function heightProblem(heightM: number): string | null {
+  if (!Number.isFinite(heightM) || heightM < MIN_HEIGHT_M || heightM > MAX_HEIGHT_M) {
+    return `Height must be between ${MIN_HEIGHT_M} and ${MAX_HEIGHT_M} m.`
   }
   return null
 }

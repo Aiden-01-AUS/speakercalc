@@ -177,3 +177,19 @@ describe('listeners and delay settings', () => {
     expect(planReducer(state, { type: 'setOffset', offsetMs: -1 })).toBe(state)
   })
 })
+
+describe('heights', () => {
+  it('starts speakers at 2.5 m and listeners at 1.2 m (seated ears)', () => {
+    const state = run(add, { type: 'addListener' })
+    expect(state.speakers[0].heightM).toBe(2.5)
+    expect(state.listeners[0].heightM).toBe(1.2)
+  })
+
+  it('sets a height between 0 and 20 m, and refuses others', () => {
+    const state = run(add)
+    const id = state.speakers[0].id
+    expect(planReducer(state, { type: 'setHeight', id, heightM: 4 }).speakers[0].heightM).toBe(4)
+    expect(planReducer(state, { type: 'setHeight', id, heightM: -1 })).toBe(state)
+    expect(planReducer(state, { type: 'setHeight', id, heightM: 25 })).toBe(state)
+  })
+})

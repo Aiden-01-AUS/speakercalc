@@ -1,5 +1,8 @@
 import { clampToRoom, type Point } from '../acoustics/geometry'
 import {
+  DEFAULT_EAR_HEIGHT_M,
+  DEFAULT_SPEAKER_HEIGHT_M,
+  heightProblem,
   MAX_POWER_W,
   offsetProblem,
   roomSizeProblem,
@@ -31,6 +34,7 @@ export type PlanAction =
   | { type: 'addListener' }
   | { type: 'setTemperature'; temperatureC: number }
   | { type: 'setOffset'; offsetMs: number }
+  | { type: 'setHeight'; id: string; heightM: number }
 
 /** How many main speakers "Add speaker" makes before it switches to delays. */
 const MAINS_BEFORE_DELAYS = 2
@@ -107,6 +111,7 @@ export function planReducer(state: PlanState, action: PlanAction): PlanState {
         id: `speaker-${state.nextId}`,
         name: nextName(state.speakers, role),
         position: startPosition(state, role, mainsSoFar),
+        heightM: DEFAULT_SPEAKER_HEIGHT_M,
         role,
         modelId: model.id,
         powerW: startingPowerW(model),
@@ -154,7 +159,12 @@ export function planReducer(state: PlanState, action: PlanAction): PlanState {
       const { widthM, lengthM } = state.room
       // Three quarters of the way down the room, stepped 2 m across so they don't overlap.
       const position = clampToRoom({ x: widthM / 2 + state.listeners.length * 2, y: lengthM * 0.75 }, state.room)
-      const listener: Listener = { id: `listener-${state.nextId}`, name: nextListenerName(state.listeners), position }
+      const listener: Listener = {
+        id: `listener-${state.nextId}`,
+        name: nextListenerName(state.listeners),
+        position,
+        heightM: DEFAULT_EAR_HEIGHT_M,
+      }
       return {
         ...state,
         listeners: [...state.listeners, listener],
@@ -163,6 +173,10 @@ export function planReducer(state: PlanState, action: PlanAction): PlanState {
         nextId: state.nextId + 1,
       }
     }
+
+    case 'setHeight':
+      if (heightProblem(action.heightM) !== null) return state
+      return updateItem(state, action.id, (item) => ({ ...item, heightM: action.heightM }))
 
     case 'setTemperature':
       if (temperatureProblem(action.temperatureC) !== null) return state

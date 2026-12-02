@@ -8,7 +8,7 @@ import {
   speedOfSound,
   splAtDistanceDb,
 } from '../acoustics/acoustics'
-import { distance } from '../acoustics/geometry'
+import { distance, distance3d } from '../acoustics/geometry'
 import type { Listener, PlacedSpeaker, PlanState } from './room'
 import type { SpeakerModel } from './speakerLibrary'
 
@@ -21,8 +21,12 @@ import type { SpeakerModel } from './speakerLibrary'
 export interface SpeakerAtListener {
   speaker: PlacedSpeaker
   model: SpeakerModel | null
-  /** Straight-line distance from the speaker to the listener, in metres. */
+  /** Straight-line (3D) distance from the speaker to the listener's ears, in metres. */
   distanceM: number
+  /** Distance across the floor plan, ignoring height, in metres. */
+  floorDistanceM: number
+  /** Speaker height minus ear height, in metres. */
+  heightDiffM: number
   /** Level from this speaker alone, in dB. Null if it is off or has no model. */
   splDb: number | null
   /** The distance the formula used (under 1 m counts as 1 m), in metres. */
@@ -42,12 +46,14 @@ export interface ListenerLevels {
 export function levelsAtListener(state: PlanState, listener: Listener): ListenerLevels {
   const rows = state.speakers.map((speaker) => {
     const model = state.models.find((m) => m.id === speaker.modelId) ?? null
-    const distanceM = distance(speaker.position, listener.position)
+    const distanceM = distance3d(speaker.position, speaker.heightM, listener.position, listener.heightM)
     const splDb = model ? splAtDistanceDb(model.sensitivityDb, speaker.powerW, distanceM) : null
     return {
       speaker,
       model,
       distanceM,
+      floorDistanceM: distance(speaker.position, listener.position),
+      heightDiffM: speaker.heightM - listener.heightM,
       splDb,
       usedDistanceM: effectiveDistanceM(distanceM),
       powerGainDb: speaker.powerW > 0 ? powerGainDb(speaker.powerW) : null,
@@ -89,14 +95,13 @@ export function delaysAtListener(state: PlanState, listener: Listener): Listener
     return { delays: [], problem: 'Delay times need at least one main speaker to line up with.' }
   }
 
-  const nearestMain = mains.reduce((best, s) =>
-    distance(s.position, listener.position) < distance(best.position, listener.position) ? s : best,
-  )
-  const mainDistanceM = distance(nearestMain.position, listener.position)
+  const to = (s: PlacedSpeaker) => distance3d(s.position, s.heightM, listener.position, listener.heightM)
+  const nearestMain = mains.reduce((best, s) => (to(s) < to(best) ? s : best))
+  const mainDistanceM = to(nearestMain)
   const { temperatureC, offsetMs } = state
 
   const delays = delaySpeakers.map((delaySpeaker) => {
-    const delayDistanceM = distance(delaySpeaker.position, listener.position)
+    const delayDistanceM = to(delaySpeaker)
     const result = delayTime({ mainDistanceM, delayDistanceM, temperatureC, offsetMs })
     return {
       delaySpeaker,

@@ -105,9 +105,11 @@ here, propose it and wait for approval first (see "How we work").
 
 - The room is always a rectangle. Non-rectangular rooms are out of scope.
   If asked to build one, say it is out of scope and ask before going on.
+- **Height (agreed):** every speaker and listener has a height above the
+  floor (defaults: speakers 2.5 m, listener ears 1.2 m seated; limits 0 to
+  20 m). Every distance is 3D: √(Δx² + Δy² + Δz²). The loudness map is
+  worked out at 1.2 m ear height.
 - The following are in scope, but they have no agreed formula yet:
-  - **Height:** speakers and listeners have a height, and distances are
-    3D.
   - **Coverage angles:** level falls off outside each speaker's
     horizontal and vertical coverage, so a placed speaker needs an aim
     direction.
@@ -127,7 +129,7 @@ here, propose it and wait for approval first (see "How we work").
   `coverageHorizontalDeg`, `coverageVerticalDeg`. This is the format in
   `data/speakers.example.json`.
 - A **placed speaker** (in the room) stores its own `id`, the `modelId` it
-  uses, its position (`x`, `y`, height), its `powerW`, its role (`main` or
+  uses, its position (`x`, `y`), its `heightM`, its `powerW`, its role (`main` or
   `delay`) and its aim direction. Each placed speaker picks its own model
   and power.
 - A new speaker starts at 1/10 of its rated continuous power (10 dB below

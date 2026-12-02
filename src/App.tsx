@@ -57,9 +57,9 @@ function App() {
       <main className="layout">
         <aside className="side">
           {selectedSpeaker ? (
-            <SpeakerPanel speaker={selectedSpeaker} models={state.models} dispatch={dispatch} />
+            <SpeakerPanel key={selectedSpeaker.id} speaker={selectedSpeaker} models={state.models} dispatch={dispatch} />
           ) : selectedListener ? (
-            <ListenerPanel listener={selectedListener} dispatch={dispatch} />
+            <ListenerPanel key={selectedListener.id} listener={selectedListener} dispatch={dispatch} />
           ) : (
             <section className="card" aria-labelledby="selected-heading">
               <h2 id="selected-heading">Nothing selected</h2>

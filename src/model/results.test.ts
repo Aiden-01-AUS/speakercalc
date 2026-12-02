@@ -34,10 +34,10 @@ function model(sensitivityDb: number): SpeakerModel {
 }
 
 function speaker(id: string, role: SpeakerRole, position: Point, powerW = 100): PlacedSpeaker {
-  return { id, name: id, role, position, modelId: 'm', powerW }
+  return { id, name: id, role, position, heightM: 1.2, modelId: 'm', powerW }
 }
 
-const listener: Listener = { id: 'l', name: 'Listener A', position: { x: 10, y: 30 } }
+const listener: Listener = { id: 'l', name: 'Listener A', position: { x: 10, y: 30 }, heightM: 1.2 }
 
 function plan(speakers: PlacedSpeaker[], changes: Partial<PlanState> = {}): PlanState {
   return { ...initialPlanState, models: [model(97)], speakers, listeners: [listener], ...changes }
@@ -145,5 +145,26 @@ describe('headphone demo settings from the plan', () => {
 
   it('is null without a delay speaker', () => {
     expect(demoSettingsAt(plan([speaker('main', 'main', { x: 10, y: 10 })]), listener)).toBeNull()
+  })
+})
+
+describe('height', () => {
+  it('uses the 3D distance: a speaker 3.0 m up, 8 m across the floor from a 1.2 m ear', () => {
+    const state = plan([{ ...speaker('main', 'main', { x: 10, y: 22 }), heightM: 3 }])
+    const row = levelsAtListener(state, listener).rows[0]
+    expect(row.floorDistanceM).toBeCloseTo(8, 9)
+    expect(row.heightDiffM).toBeCloseTo(1.8, 9)
+    expect(row.distanceM).toBeCloseTo(Math.sqrt(8 ** 2 + 1.8 ** 2), 9)
+  })
+
+  it('makes a raised speaker slightly quieter than the flat answer, by 20 × log10(3D ÷ floor distance)', () => {
+    const flat = levelsAtListener(plan([speaker('main', 'main', { x: 10, y: 22 })]), listener).rows[0]
+    const raised = levelsAtListener(plan([{ ...speaker('main', 'main', { x: 10, y: 22 }), heightM: 3 }]), listener).rows[0]
+    expect(flat.splDb! - raised.splDb!).toBeCloseTo(20 * Math.log10(raised.distanceM / 8), 9)
+  })
+
+  it('uses 3D distances for delays too', () => {
+    const state = plan([speaker('main', 'main', { x: 10, y: 10 }), { ...speaker('delay', 'delay', { x: 10, y: 25 }), heightM: 4.2 }])
+    expect(delaysAtListener(state, listener).delays[0].delayDistanceM).toBeCloseTo(Math.hypot(5, 3), 9)
   })
 })
