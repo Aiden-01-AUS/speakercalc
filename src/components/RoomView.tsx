@@ -3,10 +3,15 @@ import type { Point } from '../acoustics/geometry'
 import type { Listener, PlacedSpeaker, PlanState } from '../model/room'
 import type { PlanAction } from '../model/roomReducer'
 import { speakerWarnings } from '../model/warnings'
+import { bandIndex, type LevelMap } from '../model/levelMap'
 
 interface Props {
   state: PlanState
   dispatch: Dispatch<PlanAction>
+  /** Shade the room by predicted level, if given. */
+  map?: LevelMap | null
+  /** Told where the pointer is in the room (metres), or null when it leaves. */
+  onPointerAt?: (point: Point | null) => void
 }
 
 /** Grid spacings to choose from, in metres. */
@@ -27,7 +32,7 @@ const NUDGE_M = 0.1
  * runs down the screen but ours runs up from the stage, so every y is
  * drawn at (length − y). That keeps the stage (y = 0) at the bottom.
  */
-export function RoomView({ state, dispatch }: Props) {
+export function RoomView({ state, dispatch, map = null, onPointerAt }: Props) {
   const { widthM, lengthM } = state.room
   const svgRef = useRef<SVGSVGElement>(null)
   const drag = useRef<{ id: string; grabOffset: Point } | null>(null)
@@ -58,9 +63,13 @@ export function RoomView({ state, dispatch }: Props) {
   }
 
   function moveDrag(e: PointerEvent) {
-    if (!drag.current) return
     const at = pointerToRoom(e)
     if (!at) return
+    if (onPointerAt) {
+      const inside = at.x >= 0 && at.x <= widthM && at.y >= 0 && at.y <= lengthM
+      onPointerAt(inside ? at : null)
+    }
+    if (!drag.current) return
     const { id, grabOffset } = drag.current
     dispatch({ type: 'moveItem', id, position: { x: at.x + grabOffset.x, y: at.y + grabOffset.y } })
   }
@@ -97,17 +106,33 @@ export function RoomView({ state, dispatch }: Props) {
   return (
     <svg
       ref={svgRef}
-      className="room"
+      className={`room${map ? ' with-map' : ''}`}
       viewBox={`${-margin} ${-margin} ${widthM + 2 * margin} ${lengthM + 2 * margin + stageDepth}`}
       role="group"
       aria-label={`Room, ${widthM.toFixed(2)} m wide and ${lengthM.toFixed(2)} m long, stage at the bottom`}
       onPointerMove={moveDrag}
       onPointerUp={endDrag}
       onPointerCancel={endDrag}
+      onPointerLeave={() => onPointerAt?.(null)}
       onPointerDown={() => dispatch({ type: 'select', id: null })}
     >
       {/* Floor and grid */}
       <rect className="floor" x={0} y={0} width={widthM} height={lengthM} />
+      {map && map.topDb !== null && (
+        <g className="level-map" aria-hidden="true" shapeRendering="crispEdges">
+          {map.levelsDb.map((level, i) => {
+            if (level === null) return null
+            const col = i % map.cols
+            const row = Math.floor(i / map.cols)
+            const x = col * map.stepM
+            const y = row * map.stepM
+            // Squares on the far walls are cut short so the map never spills outside the room.
+            const w = Math.min(map.stepM, widthM - x)
+            const h = Math.min(map.stepM, lengthM - y)
+            return <rect key={i} className={`band-${bandIndex(level, map.topDb as number)}`} x={x} y={svgY(y + h)} width={w} height={h} />
+          })}
+        </g>
+      )}
       {gridXs.map((x) => (
         <line key={`gx${x}`} className="grid" x1={x} y1={0} x2={x} y2={lengthM} />
       ))}

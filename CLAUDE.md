@@ -94,6 +94,11 @@ here, propose it and wait for approval first (see "How we work").
   continuous power, or the predicted SPL at 1 m is above its max SPL, show
   a warning but still allow it.
 
+- **Loudness map:** the combined level at the centre of each grid square
+  (0.25 to 5 m, the finest that stays under 4000 squares). Shown in 5 bands
+  of 3 dB in one-hue blue, counting down from the level 90% of the room is
+  quieter than; louder spots share the top band.
+
 ## Assumptions and what is out of scope
 
 - The room is always a rectangle. Non-rectangular rooms are out of scope.

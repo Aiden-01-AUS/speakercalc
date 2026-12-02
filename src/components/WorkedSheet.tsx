@@ -4,9 +4,13 @@ import { modelLabel } from '../model/speakerLibrary'
 import { speakerWarnings } from '../model/warnings'
 import { speedOfSound } from '../acoustics/acoustics'
 import { RoomView } from './RoomView'
+import { MapLegend } from './MapLegend'
+import type { LevelMap } from '../model/levelMap'
 
 interface Props {
   state: PlanState
+  /** The loudness map, printed with the room if it is switched on. */
+  map?: LevelMap | null
 }
 
 const m = (v: number) => `${v.toFixed(2)} m`
@@ -31,7 +35,7 @@ const ASSUMPTIONS = [
  * working (formula, then numbers, then answer). Hidden on screen; the print
  * stylesheet shows it instead of the app.
  */
-export function WorkedSheet({ state }: Props) {
+export function WorkedSheet({ state, map = null }: Props) {
   const c = speedOfSound(state.temperatureC)
   const today = new Date().toLocaleDateString('en-AU', { day: 'numeric', month: 'long', year: 'numeric' })
 
@@ -57,7 +61,8 @@ export function WorkedSheet({ state }: Props) {
 
       <section className="sheet-room">
         <h2>Room</h2>
-        <RoomView state={{ ...state, selectedId: null }} dispatch={() => {}} />
+        <RoomView state={{ ...state, selectedId: null }} dispatch={() => {}} map={map} />
+        {map && <MapLegend map={map} pointerText="" />}
       </section>
 
       <section>

@@ -737,3 +737,95 @@ ol.working li span {
     font-size: 9pt;
   }
 }
+
+/* Loudness map: one-hue blue in 3 dB bands, validated for both themes.
+   Light: louder is darker. Dark: louder is lighter, quiet fades into the floor. */
+:root {
+  --map-0: #0e3d7e;
+  --map-1: #1757ac;
+  --map-2: #2370cd;
+  --map-3: #519ced;
+  --map-4: #84b9f3;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --map-0: #9dc8f7;
+    --map-1: #6aabf1;
+    --map-2: #338ced;
+    --map-3: #2370cd;
+    --map-4: #1757ac;
+  }
+}
+
+.band-0 { fill: var(--map-0); }
+.band-1 { fill: var(--map-1); }
+.band-2 { fill: var(--map-2); }
+.band-3 { fill: var(--map-3); }
+.band-4 { fill: var(--map-4); }
+
+/* On top of the map: faint grid, and a ring in the floor colour round every mark. */
+.room.with-map .grid {
+  stroke-opacity: 0.25;
+}
+
+.room.with-map .speaker .mark,
+.room.with-map .listener .mark {
+  stroke: var(--floor);
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+}
+
+.room.with-map .listener .mark {
+  fill: var(--listener);
+}
+
+.map-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0.5rem 0;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+
+.map-legend {
+  margin-top: 0.5rem;
+  font-size: 0.9rem;
+}
+
+.map-legend-title,
+.map-readout {
+  margin: 0.2rem 0;
+  color: var(--muted);
+}
+
+.map-readout {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.map-legend ul {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1rem;
+  padding: 0;
+  margin: 0.3rem 0;
+}
+
+.map-legend li {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+@media print {
+  :root {
+    --map-0: #0e3d7e;
+    --map-1: #1757ac;
+    --map-2: #2370cd;
+    --map-3: #519ced;
+    --map-4: #84b9f3;
+  }
+}

@@ -1,7 +1,10 @@
-import { useReducer, useState } from 'react'
+import { useMemo, useReducer, useState } from 'react'
 import { Plus, Printer, Ruler, Speaker, TriangleAlert, User } from 'lucide-react'
 import { initialPlanState, temperatureProblem } from './model/room'
 import { planReducer } from './model/roomReducer'
+import { levelMap, totalLevelAt } from './model/levelMap'
+import type { Point } from './acoustics/geometry'
+import { MapLegend } from './components/MapLegend'
 import { speakerWarnings } from './model/warnings'
 import { ListenerPanel } from './components/ListenerPanel'
 import { NumberField } from './components/NumberField'
@@ -15,6 +18,12 @@ import { WorkedSheet } from './components/WorkedSheet'
 function App() {
   const [state, dispatch] = useReducer(planReducer, initialPlanState)
   const [temperatureError, setTemperatureError] = useState<string | null>(null)
+  const [showMap, setShowMap] = useState(false)
+  const [pointer, setPointer] = useState<Point | null>(null)
+  // Only recomputed when speakers, models or the room change, not on every render.
+  const { speakers, models, room } = state
+  const map = useMemo(() => (showMap ? levelMap({ ...initialPlanState, speakers, models, room }) : null), [showMap, speakers, models, room])
+  const pointerLevel = showMap && pointer ? totalLevelAt(state, pointer) : null
   const selectedSpeaker = state.speakers.find((s) => s.id === state.selectedId) ?? null
   const selectedListener = state.listeners.find((l) => l.id === state.selectedId) ?? null
   const items = [...state.speakers, ...state.listeners]
@@ -113,7 +122,20 @@ function App() {
               )}
             </div>
           </div>
-          <RoomView state={state} dispatch={dispatch} />
+          <label className="map-toggle">
+            <input type="checkbox" checked={showMap} onChange={(e) => setShowMap(e.target.checked)} /> Show loudness map
+          </label>
+          <RoomView state={state} dispatch={dispatch} map={map} onPointerAt={setPointer} />
+          {map && (
+            <MapLegend
+              map={map}
+              pointerText={
+                pointer
+                  ? `At ${pointer.x.toFixed(2)} m across, ${pointer.y.toFixed(2)} m from the stage: ${pointerLevel === null ? 'no sound' : `${pointerLevel.toFixed(1)} dB`}`
+                  : 'Point at the room to read the level there.'
+              }
+            />
+          )}
           <ul className="legend">
             <li>
               <span className="swatch main" aria-hidden="true" /> Main speaker (square)
@@ -131,7 +153,7 @@ function App() {
         <ResultsPanel state={state} dispatch={dispatch} />
       </main>
       </div>
-      <WorkedSheet state={state} />
+      <WorkedSheet state={state} map={map} />
     </>
   )
 }
