@@ -1,57 +1,210 @@
-import { describe, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
+import handCalculations from './hand-calculations.json'
+import {
+  TWICE_AS_LOUD_DB,
+  amplifierPowerW,
+  combineLevelsDb,
+  delayTime,
+  powerForLevelIncreaseW,
+  speedOfSound,
+  splAtDistanceDb,
+} from './acoustics'
 
 /**
- * Milestone 1 starts here.
- *
- * The AI writes these tests. You own the numbers they check against.
- *
- *   1. Do the hand calculations in docs/acoustics.md on paper.
- *   2. Put your answers in hand-calculations.json, with your name in
- *      checkedBy. That file is the test data, and the AI must not edit it.
- *   3. Ask the AI to turn the list below into real tests. Every expected
- *      number must be read from hand-calculations.json, never typed into
- *      the test.
- *   4. Read the tests it wrote. Does each one check what its name says?
- *      Run `npm test` and watch them fail, because no functions exist yet.
- *   5. Only then ask the AI to write the functions that make them pass.
- *
- * A case whose expected value is still null must fail, not be skipped.
- * Compare using the tolerance in hand-calculations.json. Nobody can hear
- * 0.01 dB, so the tests should not care about it either.
- *
- * Some tests below are rules, not numbers ("drops by about 6 dB when the
- * distance doubles"). Those need no data, but check the rule is one you
- * agree with.
- *
- * See geometry.test.ts for what a finished test looks like.
+ * Every expected number comes from hand-calculations.json. None is typed
+ * into this file. Rule tests ("about 6 dB when the distance doubles") use
+ * the rule from docs/acoustics.md, not a case from the data.
  */
 
+interface HandCase {
+  id: string
+  inputs: Record<string, number | number[]>
+  expected: Record<string, number | null>
+  checkedBy: string | null
+}
+
+const data = handCalculations as unknown as {
+  tolerance: { db: number; ms: number; metresPerSecond: number; w: number }
+  cases: HandCase[]
+}
+const tol = data.tolerance
+
+function getCase(id: string): HandCase {
+  const found = data.cases.find((c) => c.id === id)
+  if (!found) throw new Error(`No case "${id}" in hand-calculations.json`)
+  return found
+}
+
+/** The expected value, failing (not skipping) if it has not been filled in. */
+function expected(c: HandCase, key: string): number {
+  const value = c.expected[key]
+  if (value === null || value === undefined) {
+    throw new Error(`Case "${c.id}" has no expected ${key} yet. Fill it in by hand.`)
+  }
+  return value
+}
+
+function input(c: HandCase, key: string): number {
+  const value = c.inputs[key]
+  if (typeof value !== 'number') throw new Error(`Case "${c.id}" has no numeric input ${key}`)
+  return value
+}
+
+function levels(c: HandCase): number[] {
+  const value = c.inputs.levelsDb
+  if (!Array.isArray(value)) throw new Error(`Case "${c.id}" has no levelsDb input`)
+  return value
+}
+
+/** Passes when actual is within tolerance of expected. */
+function expectWithin(actual: number | null, want: number, tolerance: number) {
+  expect(actual).not.toBeNull()
+  expect(Math.abs((actual as number) - want)).toBeLessThanOrEqual(tolerance)
+}
+
+function splFor(c: HandCase) {
+  return splAtDistanceDb(input(c, 'sensitivityDb'), input(c, 'powerW'), input(c, 'distanceM'))
+}
+
+function delayFor(c: HandCase) {
+  return delayTime({
+    mainDistanceM: input(c, 'mainDistanceM'),
+    delayDistanceM: input(c, 'delayDistanceM'),
+    temperatureC: input(c, 'temperatureC'),
+    offsetMs: input(c, 'offsetMs'),
+  })
+}
+
+describe('test data', () => {
+  it('has a person named in checkedBy for every case', () => {
+    for (const c of data.cases) expect(c.checkedBy, c.id).toBeTruthy()
+  })
+})
+
 describe('speed of sound', () => {
-  it.todo('matches the value you chose for 20 °C')
-  it.todo('is faster on a 35 °C day')
+  it('matches the value you chose for 20 °C', () => {
+    const c = getCase('speed-of-sound-20c')
+    expectWithin(speedOfSound(input(c, 'temperatureC')), expected(c, 'metresPerSecond'), tol.metresPerSecond)
+  })
+
+  it('is faster on a 35 °C day', () => {
+    expect(speedOfSound(35)).toBeGreaterThan(speedOfSound(20))
+  })
 })
 
 describe('SPL at a distance from one speaker', () => {
-  it.todo('matches the worked example')
-  it.todo('matches exercises 1, 2 and 7')
-  it.todo('drops by about 6 dB when the distance doubles')
-  it.todo('rises by about 3 dB when the power doubles')
-  it.todo('does something sensible at 0 m (decide what, write it in CLAUDE.md)')
+  it('matches the worked example', () => {
+    const c = getCase('worked-example')
+    expectWithin(splFor(c), expected(c, 'splDb'), tol.db)
+  })
+
+  it.each(['exercise-1', 'exercise-2', 'exercise-7'])('matches %s', (id) => {
+    const c = getCase(id)
+    expectWithin(splFor(c), expected(c, 'splDb'), tol.db)
+  })
+
+  it('drops by about 6 dB when the distance doubles', () => {
+    const near = splAtDistanceDb(97, 100, 8) as number
+    const far = splAtDistanceDb(97, 100, 16) as number
+    expectWithin(near - far, 6, tol.db)
+  })
+
+  it('rises by about 3 dB when the power doubles', () => {
+    const low = splAtDistanceDb(97, 100, 8) as number
+    const high = splAtDistanceDb(97, 200, 8) as number
+    expectWithin(high - low, 3, tol.db)
+  })
+
+  it('treats distances under 1 m as 1 m, including 0 m', () => {
+    const atOneMetre = splAtDistanceDb(97, 100, 1)
+    expect(splAtDistanceDb(97, 100, 0)).toBe(atOneMetre)
+    expect(splAtDistanceDb(97, 100, 0.25)).toBe(atOneMetre)
+    expect(Number.isFinite(atOneMetre)).toBe(true)
+  })
+
+  it('gives no output (null) at 0 W', () => {
+    expect(splAtDistanceDb(97, 0, 8)).toBeNull()
+  })
 })
 
 describe('combining several speakers', () => {
-  it.todo('matches exercises 3a and 3b')
-  it.todo('one speaker on its own is unchanged')
+  it.each(['exercise-3a', 'exercise-3b'])('matches %s', (id) => {
+    const c = getCase(id)
+    expectWithin(combineLevelsDb(levels(c)), expected(c, 'totalDb'), tol.db)
+  })
+
+  it('one speaker on its own is unchanged', () => {
+    expectWithin(combineLevelsDb([95]), 95, 1e-9)
+  })
+
+  it('leaves out speakers with no output (0 W)', () => {
+    expectWithin(combineLevelsDb([95, null]), 95, 1e-9)
+    expect(combineLevelsDb([null, null])).toBeNull()
+    expect(combineLevelsDb([])).toBeNull()
+  })
 })
 
 describe('delay time', () => {
-  it.todo('matches exercises 4 and 5')
-  it.todo('includes the precedence offset')
-  it.todo('gets shorter on a hot day')
-  it.todo('is never negative')
+  it.each(['exercise-4', 'exercise-5'])('matches %s', (id) => {
+    const c = getCase(id)
+    expectWithin(delayFor(c).delayMs, expected(c, 'delayMs'), tol.ms)
+  })
+
+  it('includes the precedence offset', () => {
+    const base = { mainDistanceM: 20, delayDistanceM: 5, temperatureC: 20 }
+    const without = delayTime({ ...base, offsetMs: 0 }).delayMs
+    const withOffset = delayTime({ ...base, offsetMs: 15 }).delayMs
+    expectWithin(withOffset - without, 15, 1e-9)
+  })
+
+  it('gets shorter on a hot day', () => {
+    const c4 = delayFor(getCase('exercise-4')).delayMs
+    const c5 = delayFor(getCase('exercise-5')).delayMs
+    expect(c5).toBeLessThan(c4)
+  })
+
+  it('is never negative, and flags when it had to be clamped', () => {
+    const result = delayTime({ mainDistanceM: 5, delayDistanceM: 30, temperatureC: 20, offsetMs: 15 })
+    expect(result.delayMs).toBe(0)
+    expect(result.clamped).toBe(true)
+    expect(delayFor(getCase('exercise-4')).clamped).toBe(false)
+  })
 })
 
 describe('amplifier power for a target SPL', () => {
-  it.todo('matches exercise 6')
-  it.todo('needs ten times the power for 10 dB more')
+  it('matches exercise 6', () => {
+    const c = getCase('exercise-6')
+    const startW = input(c, 'startPowerW')
+    expectWithin(TWICE_AS_LOUD_DB, expected(c, 'increaseDb'), tol.db)
+    expectWithin(powerForLevelIncreaseW(startW, TWICE_AS_LOUD_DB), expected(c, 'powerW'), tol.w)
+
+    // The same answer from the target-SPL formula, with headroom 0.
+    const startSpl = splAtDistanceDb(97, startW, 8) as number
+    const viaTarget = amplifierPowerW({
+      targetSplDb: startSpl + TWICE_AS_LOUD_DB,
+      sensitivityDb: 97,
+      distanceM: 8,
+      headroomDb: 0,
+    })
+    expectWithin(viaTarget, expected(c, 'powerW'), tol.w)
+  })
+
+  it('needs ten times the power for 10 dB more', () => {
+    const base = { sensitivityDb: 97, distanceM: 8, headroomDb: 0 }
+    const p1 = amplifierPowerW({ ...base, targetSplDb: 95 })
+    const p2 = amplifierPowerW({ ...base, targetSplDb: 105 })
+    expectWithin(p2 / p1, 10, 1e-9)
+  })
+
+  it('adds 10 dB of headroom by default', () => {
+    const base = { targetSplDb: 95, sensitivityDb: 97, distanceM: 8 }
+    const bare = amplifierPowerW({ ...base, headroomDb: 0 })
+    const withDefault = amplifierPowerW(base)
+    expectWithin(withDefault / bare, 10, 1e-9)
+  })
+
+  it('gives back the target SPL when that power is used (headroom 0)', () => {
+    const p = amplifierPowerW({ targetSplDb: 100, sensitivityDb: 97, distanceM: 8, headroomDb: 0 })
+    expectWithin(splAtDistanceDb(97, p, 8), 100, 1e-9)
+  })
 })
