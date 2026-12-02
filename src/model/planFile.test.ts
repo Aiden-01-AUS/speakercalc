@@ -93,6 +93,23 @@ describe('saving and loading a plan', () => {
     }
   })
 
+  it('keeps each speaker\'s aim and tilt', () => {
+    const id = plan.speakers[0].id
+    const turned = planReducer(planReducer(plan, { type: 'setAim', id, aimDeg: 30 }), { type: 'setTilt', id, tiltDeg: -10 })
+    expect(parsePlan(serializePlan(turned)).state!.speakers[0]).toMatchObject({ aimDeg: 30, tiltDeg: -10 })
+  })
+
+  it('points speakers saved before aims existed along the stadium (0°), level, with a note', () => {
+    const data = saved()
+    for (const s of data.speakers) {
+      delete s.aimDeg
+      delete s.tiltDeg
+    }
+    const { state, notes } = parsePlan(JSON.stringify({ ...data, version: 2 }))
+    expect(state!.speakers.every((s) => s.aimDeg === 0 && s.tiltDeg === 0)).toBe(true)
+    expect(notes.filter((n) => /no valid aim/.test(n))).toHaveLength(data.speakers.length)
+  })
+
   it('never throws, whatever it is given', () => {
     for (const text of ['', 'null', '[]', '{"app":"speaker-planner","version":1}', JSON.stringify({ ...saved(), speakers: [null, 3, {}] })]) {
       expect(() => parsePlan(text)).not.toThrow()

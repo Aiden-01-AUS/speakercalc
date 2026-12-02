@@ -129,17 +129,21 @@ here, propose it and wait for approval first (see "How we work").
   floor (defaults: speakers 2.5 m, listener ears 1.2 m seated; limits 0 to
   20 m). Every distance is 3D: √(Δx² + Δy² + Δz²). The loudness map is
   worked out at 1.2 m ear height.
-- The following are in scope, but they have no agreed formula yet:
-  - **Coverage angles:** level falls off outside each speaker's
-    horizontal and vertical coverage, so a placed speaker needs an aim
-    direction.
-  - **Wall reflections and reverb.**
-
-  For each of these, write out the formula, the source it comes from and
-  one worked example, then wait for approval before writing code. Until
-  one is approved, the model is open air (free field), with point sources
-  radiating equally in all directions. The printed sheet must list which
-  of these are and are not modelled.
+- **Coverage angles (agreed):** each speaker's level gets an off-axis loss
+  `−6 × [ (θh ÷ (H/2))² + (θv ÷ (V/2))² ] dB`, never below **−20 dB**.
+  H and V are the model's horizontal and vertical coverage angles; θh is
+  how far the listener is to the side of the aim seen from above (0 to
+  180°), θv how far above or below the tilt. So 0 dB straight ahead and
+  exactly −6 dB at the coverage edge (the spec-sheet definition). The
+  square-law curve and the −20 dB floor are our modelling choices.
+  Aim 0° points along +y, 90° along +x; tilt 0° is level, negative is
+  down (limits −90 to 90°). New speakers point away from the middle of
+  the stage, level. Every level in the app includes this loss.
+- In scope, but no agreed formula yet: **reflections and reverb** (off
+  the stands, ground and roof). Write out the formula, the source it comes
+  from and one worked example, then wait for approval before writing code.
+  Until then the model is open air (free field). The printed sheet must
+  list what is and is not modelled.
 
 ## Speaker data
 
@@ -150,8 +154,8 @@ here, propose it and wait for approval first (see "How we work").
   `data/speakers.example.json`.
 - A **placed speaker** (in the room) stores its own `id`, the `modelId` it
   uses, its position (`x`, `y`), its `heightM`, its `powerW`, its role (`main` or
-  `delay`) and its aim direction. Each placed speaker picks its own model
-  and power.
+  `delay`), its `aimDeg` and its `tiltDeg`. Each placed speaker picks its
+  own model, power and aim.
 - A new speaker starts at 1/10 of its rated continuous power (10 dB below
   full, matching the default headroom). Mains start with the model that has
   the highest max SPL, delays with the lowest rated power. The user changes

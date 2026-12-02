@@ -1,4 +1,5 @@
-import { arrivalGapMs, delayTime, speedOfSound, splAtDistanceDb } from '../acoustics/acoustics'
+import { arrivalGapMs, delayTime, speedOfSound } from '../acoustics/acoustics'
+import { speakerLevelAt } from './speakerLevel'
 import { distance3d, type Point } from '../acoustics/geometry'
 import { seatsIn } from './coverage'
 import { DEFAULT_EAR_HEIGHT_M, type AudienceArea, type PlacedSpeaker, type PlanState } from './room'
@@ -64,7 +65,7 @@ export function bestDelays(state: PlanState): BestDelays {
   const distanceTo = (s: PlacedSpeaker, seat: Point) => distance3d(s.position, s.heightM, seat, DEFAULT_EAR_HEIGHT_M)
   const levelAt = (s: PlacedSpeaker, seat: Point) => {
     const model = state.models.find((m) => m.id === s.modelId)
-    return model ? splAtDistanceDb(model.sensitivityDb, s.powerW, distanceTo(s, seat)) : null
+    return model ? speakerLevelAt(s, model, seat, DEFAULT_EAR_HEIGHT_M).splDb : null
   }
 
   // For every seat: which speaker is loudest there, and the nearest main.

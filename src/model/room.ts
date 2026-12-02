@@ -50,6 +50,10 @@ export interface PlacedSpeaker {
   position: Point
   /** Height above the floor, in metres. */
   heightM: number
+  /** Direction it points across the floor plan, in degrees: 0° along +y, 90° along +x. */
+  aimDeg: number
+  /** How far it points up (positive) or down (negative) from level, in degrees. */
+  tiltDeg: number
   role: SpeakerRole
   /** The id of a model in the library. */
   modelId: string
@@ -65,6 +69,18 @@ export interface Listener {
   position: Point
   /** Ear height above the floor, in metres. */
   heightM: number
+}
+
+/** Tilt limits the user can set, in degrees: straight down to straight up. */
+export const MIN_TILT_DEG = -90
+export const MAX_TILT_DEG = 90
+
+/** Why a tilt is not allowed, or null if it is fine. */
+export function tiltProblem(tiltDeg: number): string | null {
+  if (!Number.isFinite(tiltDeg) || tiltDeg < MIN_TILT_DEG || tiltDeg > MAX_TILT_DEG) {
+    return `Tilt must be between ${MIN_TILT_DEG}° (straight down) and ${MAX_TILT_DEG}° (straight up).`
+  }
+  return null
 }
 
 /** Air temperature limits the user can set, in °C. */

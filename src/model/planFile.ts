@@ -1,4 +1,4 @@
-import { clampToRoom, type Point } from '../acoustics/geometry'
+import { clampToRoom, wrapDeg, type Point } from '../acoustics/geometry'
 import {
   DEFAULT_EAR_HEIGHT_M,
   DEFAULT_SPEAKER_HEIGHT_M,
@@ -11,6 +11,7 @@ import {
   offsetProblem,
   roomSizeProblem,
   temperatureProblem,
+  tiltProblem,
   type Listener,
   type PlacedSpeaker,
   type PlanState,
@@ -25,8 +26,11 @@ import { parseSpeakerLibrary } from './speakerLibrary'
  */
 
 export const PLAN_FILE_APP = 'speaker-planner'
-/** 2: the stage is a rectangle in the room. Version 1 plans had it along the front wall. */
-export const PLAN_FILE_VERSION = 2
+/**
+ * 2: the stage is a rectangle in the room. Version 1 plans had it along the front wall.
+ * 3: speakers have an aim and a tilt. Older plans get 0° (along +y) and level.
+ */
+export const PLAN_FILE_VERSION = 3
 
 export interface PlanLoad {
   /** The loaded plan, or null if the file could not be used at all. */
@@ -103,6 +107,7 @@ export function parsePlan(text: string): PlanLoad {
       powerW: s.powerW,
       position: placed(s.position as Point, room, label, notes),
       heightM: heightOf(s.heightM, DEFAULT_SPEAKER_HEIGHT_M, label, notes),
+      ...aimOf(s.aimDeg, s.tiltDeg, label, notes),
     })
   }
 
@@ -188,6 +193,12 @@ function heightOf(value: unknown, fallback: number, label: string, notes: string
 function readRect(value: unknown, room: PlanState['room']): Rect | null {
   if (!isObject(value) || ![value.x1, value.y1, value.x2, value.y2].every(isFiniteNumber)) return null
   return fitRect(value as unknown as Rect, room)
+}
+
+function aimOf(aimDeg: unknown, tiltDeg: unknown, label: string, notes: string[]): { aimDeg: number; tiltDeg: number } {
+  if (isFiniteNumber(aimDeg) && isFiniteNumber(tiltDeg) && tiltProblem(tiltDeg) === null) return { aimDeg: wrapDeg(aimDeg), tiltDeg }
+  notes.push(`${label} had no valid aim, so it points along the stadium (0°) and is level.`)
+  return { aimDeg: 0, tiltDeg: 0 }
 }
 
 function readArea(value: unknown, room: PlanState['room'], notes: string[]): PlanState['audienceArea'] {

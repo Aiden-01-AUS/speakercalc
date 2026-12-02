@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import handCalculations from '../acoustics/hand-calculations.json'
-import type { Point } from '../acoustics/geometry'
+import { bearingDeg, offAxisAngles, type Point } from '../acoustics/geometry'
 import { initialPlanState, type Listener, type PlacedSpeaker, type PlanState, type SpeakerRole } from './room'
 import { delaysAtListener, demoSettingsAt, levelsAtListener } from './results'
 import type { SpeakerModel } from './speakerLibrary'
@@ -33,11 +33,17 @@ function model(sensitivityDb: number): SpeakerModel {
   }
 }
 
-function speaker(id: string, role: SpeakerRole, position: Point, powerW = 100): PlacedSpeaker {
-  return { id, name: id, role, position, heightM: 1.2, modelId: 'm', powerW }
-}
-
 const listener: Listener = { id: 'l', name: 'Listener A', position: { x: 10, y: 30 }, heightM: 1.2 }
+
+/**
+ * A speaker pointed straight at the listener, so it loses nothing off axis
+ * and the hand calculations (which have no coverage angles) still apply.
+ */
+function speaker(id: string, role: SpeakerRole, position: Point, powerW = 100, heightM = 1.2): PlacedSpeaker {
+  const level = { aimDeg: 0, tiltDeg: 0 }
+  const { elevationDeg } = offAxisAngles(position, heightM, level, listener.position, listener.heightM)
+  return { id, name: id, role, position, heightM, modelId: 'm', powerW, aimDeg: bearingDeg(position, listener.position), tiltDeg: elevationDeg }
+}
 
 function plan(speakers: PlacedSpeaker[], changes: Partial<PlanState> = {}): PlanState {
   return { ...initialPlanState, models: [model(97)], speakers, listeners: [listener], ...changes }
@@ -148,9 +154,27 @@ describe('headphone demo settings from the plan', () => {
   })
 })
 
+describe('coverage angles at a listener', () => {
+  it('loses nothing when the speaker points straight at the listener', () => {
+    const row = levelsAtListener(plan([speaker('main', 'main', { x: 16, y: 22 }, 100, 3)]), listener).rows[0]
+    expect(row.offAxisDb).toBeCloseTo(0, 9)
+  })
+
+  it('is quieter by exactly the off-axis loss when the speaker is turned away', () => {
+    const onAxis = speaker('main', 'main', { x: 16, y: 22 }, 100, 3)
+    const turned = { ...onAxis, aimDeg: onAxis.aimDeg + 30, tiltDeg: 0 }
+    const on = levelsAtListener(plan([onAxis]), listener).rows[0]
+    const off = levelsAtListener(plan([turned]), listener).rows[0]
+    expect(off.horizontalOffDeg).toBeCloseTo(30, 9)
+    expect(off.verticalOffDeg).toBeCloseTo(Math.abs(onAxis.tiltDeg), 9)
+    expect(off.offAxisDb).toBeLessThan(0)
+    expect(off.splDb!).toBeCloseTo(on.splDb! + off.offAxisDb, 9)
+  })
+})
+
 describe('height', () => {
   it('uses the 3D distance: a speaker 3.0 m up, 8 m across the floor from a 1.2 m ear', () => {
-    const state = plan([{ ...speaker('main', 'main', { x: 10, y: 22 }), heightM: 3 }])
+    const state = plan([speaker('main', 'main', { x: 10, y: 22 }, 100, 3)])
     const row = levelsAtListener(state, listener).rows[0]
     expect(row.floorDistanceM).toBeCloseTo(8, 9)
     expect(row.heightDiffM).toBeCloseTo(1.8, 9)
@@ -159,12 +183,12 @@ describe('height', () => {
 
   it('makes a raised speaker slightly quieter than the flat answer, by 20 × log10(3D ÷ floor distance)', () => {
     const flat = levelsAtListener(plan([speaker('main', 'main', { x: 10, y: 22 })]), listener).rows[0]
-    const raised = levelsAtListener(plan([{ ...speaker('main', 'main', { x: 10, y: 22 }), heightM: 3 }]), listener).rows[0]
+    const raised = levelsAtListener(plan([speaker('main', 'main', { x: 10, y: 22 }, 100, 3)]), listener).rows[0]
     expect(flat.splDb! - raised.splDb!).toBeCloseTo(20 * Math.log10(raised.distanceM / 8), 9)
   })
 
   it('uses 3D distances for delays too', () => {
-    const state = plan([speaker('main', 'main', { x: 10, y: 10 }), { ...speaker('delay', 'delay', { x: 10, y: 25 }), heightM: 4.2 }])
+    const state = plan([speaker('main', 'main', { x: 10, y: 10 }), speaker('delay', 'delay', { x: 10, y: 25 }, 100, 4.2)])
     expect(delaysAtListener(state, listener).delays[0].delayDistanceM).toBeCloseTo(Math.hypot(5, 3), 9)
   })
 })

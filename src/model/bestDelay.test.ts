@@ -19,8 +19,9 @@ const data = handCalculations as unknown as { tolerance: { ms: number }; cases: 
 const handCase = data.cases.find((c) => c.id === 'best-delay')
 
 const model = initialPlanState.models[0]
+/** A speaker pointing along +y (0°), level: down the test room, away from the front wall. */
 function speaker(id: string, role: SpeakerRole, x: number, y: number, powerW = 100, heightM = 2.5): PlacedSpeaker {
-  return { id, name: id, role, position: { x, y }, heightM, modelId: model.id, powerW }
+  return { id, name: id, role, position: { x, y }, heightM, aimDeg: 0, tiltDeg: 0, modelId: model.id, powerW }
 }
 const plan = (speakers: PlacedSpeaker[], extra: Partial<PlanState> = {}): PlanState => ({ ...testPlan, speakers, ...extra })
 // Same power, so the delay speaker is the loudest everywhere it is the nearer one.

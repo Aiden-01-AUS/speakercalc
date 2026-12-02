@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { STAGE_ID, DEFAULT_STAGE_DEPTH_M, DEFAULT_STAGE_WIDTH_M, defaultStage, DEFAULT_ROOM_LENGTH_M, DEFAULT_ROOM_WIDTH_M, initialPlanState, roomSizeProblem, type PlanState, placeStage } from './room'
+import { tiltProblem, STAGE_ID, DEFAULT_STAGE_DEPTH_M, DEFAULT_STAGE_WIDTH_M, defaultStage, DEFAULT_ROOM_LENGTH_M, DEFAULT_ROOM_WIDTH_M, initialPlanState, roomSizeProblem, type PlanState, placeStage } from './room'
+import { bearingDeg } from '../acoustics/geometry'
 import { planReducer, type PlanAction } from './roomReducer'
 
 /** These tests are laid out for a 20 m × 40 m room and an 8 m × 6 m stage in the middle, whatever the app's defaults are. */
@@ -92,6 +93,28 @@ describe('room plan', () => {
       { x: s.x1, y: middle.y },
       { x: s.x2, y: middle.y },
     ])
+  })
+
+  it('points new speakers away from the middle of the stage, level', () => {
+    const state = run(add, add, add, add, add)
+    const centre = { x: (testPlan.stage.x1 + testPlan.stage.x2) / 2, y: (testPlan.stage.y1 + testPlan.stage.y2) / 2 }
+    for (const s of state.speakers) {
+      expect(s.aimDeg).toBeCloseTo(bearingDeg(centre, s.position), 9)
+      expect(s.tiltDeg).toBe(0)
+    }
+    // So the front main faces the front wall, the back main and the delay face the back, and the side mains face their sides.
+    expect(state.speakers.map((s) => Math.abs(Math.round(s.aimDeg)))).toEqual([180, 0, 90, 90, 0])
+  })
+
+  it('turns a speaker to any aim (kept between −180° and 180°) and tilts it within ±90°', () => {
+    const state = run(add)
+    const id = state.speakers[0].id
+    expect(planReducer(state, { type: 'setAim', id, aimDeg: 270 }).speakers[0].aimDeg).toBeCloseTo(-90, 9)
+    expect(planReducer(state, { type: 'setAim', id, aimDeg: Number.NaN })).toBe(state)
+    expect(planReducer(state, { type: 'setTilt', id, tiltDeg: -15 }).speakers[0].tiltDeg).toBe(-15)
+    expect(planReducer(state, { type: 'setTilt', id, tiltDeg: 91 })).toBe(state)
+    expect(tiltProblem(-90)).toBeNull()
+    expect(tiltProblem(-91)).toMatch(/Tilt/)
   })
 
   it('selects the stage like a speaker', () => {

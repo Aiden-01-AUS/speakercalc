@@ -1,5 +1,6 @@
-import { combineLevelsDb, splAtDistanceDb } from '../acoustics/acoustics'
-import { distance3d, type Point } from '../acoustics/geometry'
+import { combineLevelsDb } from '../acoustics/acoustics'
+import type { Point } from '../acoustics/geometry'
+import { speakerLevelAt } from './speakerLevel'
 import { DEFAULT_EAR_HEIGHT_M, type PlanState } from './room'
 
 /**
@@ -51,7 +52,7 @@ export function mapStepM(widthM: number, lengthM: number): number {
 export function totalLevelAt(state: PlanState, point: Point, earHeightM = DEFAULT_EAR_HEIGHT_M): number | null {
   const levels = state.speakers.map((s) => {
     const model = state.models.find((m) => m.id === s.modelId)
-    return model ? splAtDistanceDb(model.sensitivityDb, s.powerW, distance3d(s.position, s.heightM, point, earHeightM)) : null
+    return model ? speakerLevelAt(s, model, point, earHeightM).splDb : null
   })
   return combineLevelsDb(levels)
 }

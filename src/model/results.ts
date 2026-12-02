@@ -6,11 +6,11 @@ import {
   effectiveDistanceM,
   powerGainDb,
   speedOfSound,
-  splAtDistanceDb,
 } from '../acoustics/acoustics'
 import { distance, distance3d } from '../acoustics/geometry'
 import type { Listener, PlacedSpeaker, PlanState } from './room'
 import type { SpeakerModel } from './speakerLibrary'
+import { speakerLevelAt } from './speakerLevel'
 
 /**
  * What each listener gets, worked out from the plan with the functions in
@@ -35,6 +35,11 @@ export interface SpeakerAtListener {
   powerGainDb: number | null
   /** 20 × log10(distance), in dB. */
   distanceLossDb: number
+  /** How far the listener is off the speaker's aim, across and up-down, in degrees. */
+  horizontalOffDeg: number
+  verticalOffDeg: number
+  /** Level lost off axis, in dB (0 or less). Already included in splDb. */
+  offAxisDb: number
 }
 
 export interface ListenerLevels {
@@ -47,14 +52,17 @@ export function levelsAtListener(state: PlanState, listener: Listener): Listener
   const rows = state.speakers.map((speaker) => {
     const model = state.models.find((m) => m.id === speaker.modelId) ?? null
     const distanceM = distance3d(speaker.position, speaker.heightM, listener.position, listener.heightM)
-    const splDb = model ? splAtDistanceDb(model.sensitivityDb, speaker.powerW, distanceM) : null
+    const level = model ? speakerLevelAt(speaker, model, listener.position, listener.heightM) : null
     return {
       speaker,
       model,
       distanceM,
+      horizontalOffDeg: level?.horizontalOffDeg ?? 0,
+      verticalOffDeg: level?.verticalOffDeg ?? 0,
+      offAxisDb: level?.offAxisDb ?? 0,
       floorDistanceM: distance(speaker.position, listener.position),
       heightDiffM: speaker.heightM - listener.heightM,
-      splDb,
+      splDb: level?.splDb ?? null,
       usedDistanceM: effectiveDistanceM(distanceM),
       powerGainDb: speaker.powerW > 0 ? powerGainDb(speaker.powerW) : null,
       distanceLossDb: distanceLossDb(distanceM),

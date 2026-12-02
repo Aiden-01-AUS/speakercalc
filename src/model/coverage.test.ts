@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { coverageOf, coverageVerdict } from './coverage'
-import { defaultAudienceArea, distanceToRect, initialPlanState, isSeat, STAGE_CLEARANCE_M, type PlacedSpeaker, type PlanState, placeStage } from './room'
+import { speakerLevelAt } from './speakerLevel'
+import { DEFAULT_EAR_HEIGHT_M, defaultAudienceArea, distanceToRect, initialPlanState, isSeat, STAGE_CLEARANCE_M, type PlacedSpeaker, type PlanState, placeStage } from './room'
 import { planReducer } from './roomReducer'
 
 /** These tests are laid out for a 20 m × 40 m room and an 8 m × 6 m stage in the middle, whatever the app's defaults are. */
@@ -8,12 +9,14 @@ const testRoom = { widthM: 20, lengthM: 40 }
 const testPlan: PlanState = { ...initialPlanState, room: testRoom, stage: placeStage(testRoom, { x: 10, y: 20 }, 8, 6) }
 
 const model = initialPlanState.models[0]
-function speaker(id: string, x: number, y: number, powerW = 100): PlacedSpeaker {
-  // At ear height, so distances are flat and easy to check.
-  return { id, name: id, role: 'main', position: { x, y }, heightM: 1.2, modelId: model.id, powerW }
+/** A speaker at ear height (so distances are flat), pointing along +y (0°) unless told otherwise. */
+function speaker(id: string, x: number, y: number, powerW = 100, aimDeg = 0): PlacedSpeaker {
+  return { id, name: id, role: 'main', position: { x, y }, heightM: 1.2, aimDeg, tiltDeg: 0, modelId: model.id, powerW }
 }
 /** The front edge of the test stage: where a main speaker would stand. */
 const frontEdgeY = testPlan.stage.y1
+/** A main at the middle of the stage's front edge, facing out from the stage (180°, towards y = 0). */
+const frontMain = speaker('main', 10, frontEdgeY, 100, 180)
 const withArea = (speakers: PlacedSpeaker[]): PlanState => ({
   ...testPlan,
   speakers,
@@ -44,8 +47,8 @@ describe('coverage score', () => {
     expect(distanceToRect(stage, c.loudest.point)).toBeGreaterThan(STAGE_CLEARANCE_M)
   })
 
-  it('finds the quietest spot at the back and the loudest just in front of the stage, for a speaker at its front edge', () => {
-    const c = coverageOf(withArea([speaker('main', 10, frontEdgeY)]))!
+  it('finds the quietest spot at the back and the loudest just in front of the stage, for a main facing out from its front edge', () => {
+    const c = coverageOf(withArea([frontMain]))!
     expect(c.quietest.point.y).toBeGreaterThan(39)
     expect(c.loudest.point.y).toBeLessThan(frontEdgeY - STAGE_CLEARANCE_M)
     expect(c.loudest.point.y).toBeGreaterThan(frontEdgeY - STAGE_CLEARANCE_M - 1)
@@ -53,16 +56,17 @@ describe('coverage score', () => {
     expect(c.verdict).toBe('uneven')
   })
 
-  it('agrees with the inverse square law: spread = 20 × log10(far ÷ near distance)', () => {
-    const c = coverageOf(withArea([speaker('main', 10, frontEdgeY)]))!
-    const far = Math.hypot(c.quietest.point.x - 10, c.quietest.point.y - frontEdgeY)
-    const near = Math.hypot(c.loudest.point.x - 10, c.loudest.point.y - frontEdgeY)
-    expect(c.spreadDb).toBeCloseTo(20 * Math.log10(far / near), 9)
+  it('agrees with the inverse square law plus the off-axis loss at each spot', () => {
+    const c = coverageOf(withArea([frontMain]))!
+    const at = (p: { x: number; y: number }) => speakerLevelAt(frontMain, model, p, DEFAULT_EAR_HEIGHT_M)
+    const far = at(c.quietest.point)
+    const near = at(c.loudest.point)
+    expect(c.spreadDb).toBeCloseTo(20 * Math.log10(far.distanceM / near.distanceM) + near.offAxisDb - far.offAxisDb, 9)
   })
 
   it('gets more even when a second main covers the back of the stage too', () => {
-    const before = coverageOf(withArea([speaker('main', 10, frontEdgeY)]))!
-    const after = coverageOf(withArea([speaker('main', 10, frontEdgeY), speaker('back', 10, testPlan.stage.y2)]))!
+    const before = coverageOf(withArea([frontMain]))!
+    const after = coverageOf(withArea([frontMain, speaker('back', 10, testPlan.stage.y2, 100, 0)]))!
     expect(after.spreadDb).toBeLessThan(before.spreadDb)
   })
 

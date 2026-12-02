@@ -1,4 +1,4 @@
-import { clampToRoom, type Point } from '../acoustics/geometry'
+import { bearingDeg, clampToRoom, wrapDeg, type Point } from '../acoustics/geometry'
 import {
   defaultStage,
   DEFAULT_EAR_HEIGHT_M,
@@ -15,6 +15,7 @@ import {
   roomSizeProblem,
   startingPowerW,
   temperatureProblem,
+  tiltProblem,
   type Listener,
   type PlacedSpeaker,
   type PlanState,
@@ -46,6 +47,8 @@ export type PlanAction =
   | { type: 'setAudienceArea'; area: AudienceArea | null }
   | { type: 'setStage'; stage: Rect }
   | { type: 'placeStage'; centre: Point; widthM: number; depthM: number }
+  | { type: 'setAim'; id: string; aimDeg: number }
+  | { type: 'setTilt'; id: string; tiltDeg: number }
 
 /** How many main speakers "Add speaker" makes before it switches to delays: one per stage edge. */
 const MAINS_BEFORE_DELAYS = 4
@@ -81,6 +84,16 @@ function startPosition(state: PlanState, role: SpeakerRole, mainsSoFar: number):
   // Delays start halfway between the back of the stage and the back wall, stepped apart.
   const delaysSoFar = state.speakers.length - mainsSoFar
   return clampToRoom({ x: middleX, y: (y2 + state.room.lengthM) / 2 + delaysSoFar * STEP_APART_M }, state.room)
+}
+
+/**
+ * Which way a new speaker points, in degrees: away from the middle of the
+ * stage, so mains face out into the audience and delays face away from
+ * the stage. Straight along +y (0°) if it is in the very middle.
+ */
+function startingAimDeg(stage: Rect, position: Point): number {
+  const centre = { x: (stage.x1 + stage.x2) / 2, y: (stage.y1 + stage.y2) / 2 }
+  return centre.x === position.x && centre.y === position.y ? 0 : bearingDeg(centre, position)
 }
 
 /**
@@ -131,11 +144,14 @@ export function planReducer(state: PlanState, action: PlanAction): PlanState {
       const role: SpeakerRole = mainsSoFar < MAINS_BEFORE_DELAYS ? 'main' : 'delay'
       const model = startingModel(state.models, role)
       if (!model) return state
+      const position = startPosition(state, role, mainsSoFar)
       const speaker: PlacedSpeaker = {
         id: `speaker-${state.nextId}`,
         name: nextName(state.speakers, role),
-        position: startPosition(state, role, mainsSoFar),
+        position,
         heightM: DEFAULT_SPEAKER_HEIGHT_M,
+        aimDeg: startingAimDeg(state.stage, position),
+        tiltDeg: 0,
         role,
         modelId: model.id,
         powerW: startingPowerW(model),
@@ -235,6 +251,14 @@ export function planReducer(state: PlanState, action: PlanAction): PlanState {
 
     case 'importModels':
       return { ...state, models: mergeLibrary(state.models, action.models) }
+
+    case 'setAim':
+      if (!Number.isFinite(action.aimDeg)) return state
+      return updateSpeaker(state, action.id, (s) => ({ ...s, aimDeg: wrapDeg(action.aimDeg) }))
+
+    case 'setTilt':
+      if (tiltProblem(action.tiltDeg) !== null) return state
+      return updateSpeaker(state, action.id, (s) => ({ ...s, tiltDeg: action.tiltDeg }))
 
     case 'setModel':
       if (!state.models.some((m) => m.id === action.modelId)) return state

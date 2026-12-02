@@ -15,8 +15,10 @@ const model = { ...initialPlanState.models[0], id: 'm', sensitivityDb: ex1.input
 const oneSpeaker: PlanState = {
   ...testPlan,
   models: [model],
-  // Speaker at ear height, so the map's distances match the flat exercise.
-  speakers: [{ id: 's', name: 'Main 1', role: 'main', position: { x: 10, y: 2 }, heightM: 1.2, modelId: 'm', powerW: ex1.inputs.powerW }],
+  // Speaker at ear height, so the map's distances match the flat exercise. It points along +y (0°).
+  speakers: [
+    { id: 's', name: 'Main 1', role: 'main', position: { x: 10, y: 2 }, heightM: 1.2, aimDeg: 0, tiltDeg: 0, modelId: 'm', powerW: ex1.inputs.powerW },
+  ],
 }
 
 describe('loudness map', () => {
