@@ -68,6 +68,7 @@ h2 {
 
 h1 {
   font-size: 1.25rem;
+  white-space: nowrap;
 }
 
 h2 {
@@ -112,6 +113,7 @@ button.danger {
 /* Toolbar */
 .toolbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
@@ -142,9 +144,17 @@ button.danger {
 @media (max-width: 50rem) {
   .layout {
     grid-template-columns: 1fr;
+    padding: 0.75rem;
   }
   .layout > .results {
     grid-column: auto;
+  }
+  /* On a phone the room comes first, then results, then the side panels. */
+  .layout > .room-card {
+    order: -2;
+  }
+  .layout > .results {
+    order: -1;
   }
 }
 
@@ -219,6 +229,17 @@ button.danger {
 .speaker-list button {
   width: 100%;
   justify-content: flex-start;
+  white-space: nowrap;
+}
+
+.speaker-list .item-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.speaker-list .item-warning {
+  color: var(--problem);
+  flex: none;
 }
 
 .speaker-list button.current {
@@ -228,6 +249,7 @@ button.danger {
 
 .speaker-list .where {
   margin-left: auto;
+  flex: none;
   color: var(--muted);
   font-size: 0.85rem;
   font-variant-numeric: tabular-nums;
@@ -302,6 +324,12 @@ svg.room {
 
 .room .label {
   fill: var(--text);
+  /* A halo in the floor colour keeps labels readable where lines cross them. */
+  paint-order: stroke;
+  stroke: var(--floor);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
 }
 
 .room .faint {
@@ -537,4 +565,68 @@ table.levels thead th {
   font-size: 0.85rem;
   margin: 0.3rem 0 0;
   font-variant-numeric: tabular-nums;
+}
+
+/* Hover and pressed states, so it is clear what can be clicked */
+button:hover {
+  border-color: var(--muted);
+}
+
+button.primary:hover {
+  filter: brightness(1.1);
+}
+
+button:active {
+  transform: translateY(1px);
+}
+
+.speaker-list button:hover {
+  background: var(--bg);
+}
+
+/* Warning badge on an over-limit speaker */
+.room .badge circle {
+  fill: var(--problem);
+}
+
+.room .badge text {
+  fill: #ffffff;
+  font-weight: 700;
+}
+
+/* Folding speaker library */
+details.library {
+  margin-bottom: 0.75rem;
+}
+
+details.library summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 0.9rem;
+  margin-bottom: 0.5rem;
+}
+
+.model-list li {
+  gap: 0.1rem;
+}
+
+/* Delay working as numbered steps */
+.working-intro {
+  color: var(--muted);
+  font-size: 0.85rem;
+  margin: 0.3rem 0 0.2rem;
+}
+
+ol.working {
+  margin: 0;
+  padding-left: 1.2rem;
+  display: grid;
+  gap: 0.3rem;
+}
+
+ol.working li span {
+  display: block;
+  color: var(--text);
+  font-weight: 600;
+  font-size: 0.8rem;
 }

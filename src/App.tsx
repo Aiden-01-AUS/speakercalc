@@ -1,7 +1,8 @@
 import { useReducer, useState } from 'react'
-import { Plus, Ruler, Speaker, User } from 'lucide-react'
+import { Plus, Ruler, Speaker, TriangleAlert, User } from 'lucide-react'
 import { initialPlanState, temperatureProblem } from './model/room'
 import { planReducer } from './model/roomReducer'
+import { speakerWarnings } from './model/warnings'
 import { ListenerPanel } from './components/ListenerPanel'
 import { NumberField } from './components/NumberField'
 import { ResultsPanel } from './components/ResultsPanel'
@@ -16,6 +17,11 @@ function App() {
   const selectedSpeaker = state.speakers.find((s) => s.id === state.selectedId) ?? null
   const selectedListener = state.listeners.find((l) => l.id === state.selectedId) ?? null
   const items = [...state.speakers, ...state.listeners]
+  const overLimit = (id: string) => {
+    const s = state.speakers.find((sp) => sp.id === id)
+    const model = s && state.models.find((m) => m.id === s.modelId)
+    return s && model ? speakerWarnings(model, s.powerW).length > 0 : false
+  }
 
   return (
     <>
@@ -61,7 +67,8 @@ function App() {
                       onClick={() => dispatch({ type: 'select', id: item.id })}
                     >
                       <span className={`swatch ${'role' in item ? item.role : 'listener'}`} aria-hidden="true" />
-                      {item.name}
+                      <span className="item-name">{item.name}</span>
+                      {overLimit(item.id) && <TriangleAlert className="item-warning" size={15} aria-label="pushed past its limits" />}
                       <span className="where">
                         {item.position.x.toFixed(2)}, {item.position.y.toFixed(2)} m
                       </span>

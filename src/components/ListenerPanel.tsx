@@ -20,7 +20,7 @@ export function ListenerPanel({ listener, dispatch }: Props) {
       <button type="button" className="danger" onClick={() => dispatch({ type: 'removeItem', id })}>
         <Trash2 size={16} aria-hidden="true" /> Remove listener
       </button>
-      <p className="hint">A listener is a spot where someone stands or sits. Its levels and delays are on the right.</p>
+      <p className="hint">A listener is a spot where someone stands or sits. Its levels and delay times are in the Results panel.</p>
     </section>
   )
 }

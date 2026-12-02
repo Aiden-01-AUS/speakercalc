@@ -27,17 +27,21 @@ export function SpeakerLibraryPanel({ models, dispatch }: Props) {
   return (
     <section className="card" aria-labelledby="library-heading">
       <h2 id="library-heading">Speaker library</h2>
-      <ul className="model-list">
-        {models.map((m) => (
-          <li key={m.id}>
-            <strong>{modelLabel(m)}</strong>
-            {m.description && <span className="muted">{m.description}</span>}
-            <span className="muted">
-              {m.sensitivityDb.toFixed(1)} dB (1 W / 1 m), {Math.round(m.powerContinuousW)} W, max {m.maxSplDb.toFixed(1)} dB
-            </span>
-          </li>
-        ))}
-      </ul>
+      <details className="library">
+        <summary>
+          {models.length} model{models.length === 1 ? '' : 's'} available
+        </summary>
+        <ul className="model-list">
+          {models.map((m) => (
+            <li key={m.id} title={m.description || undefined}>
+              <strong>{modelLabel(m)}</strong>
+              <span className="muted">
+                {m.sensitivityDb.toFixed(1)} dB · {Math.round(m.powerContinuousW)} W · max {m.maxSplDb.toFixed(1)} dB
+              </span>
+            </li>
+          ))}
+        </ul>
+      </details>
 
       <input
         ref={fileInput}

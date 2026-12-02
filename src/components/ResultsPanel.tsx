@@ -107,13 +107,20 @@ export function ResultsPanel({ state, dispatch }: Props) {
             <span>{d.delaySpeaker.name}</span>
             <strong>{ms(d.delayMs)}</strong>
           </p>
-          <p className="working">
-            Lined up with {d.mainSpeaker.name}, the nearest main.
-            <br />c = 331.3 + 0.606 × {d.temperatureC.toFixed(1)} °C = {d.speedMps.toFixed(1)} m/s
-            <br />({m(d.mainDistanceM)} − {m(d.delayDistanceM)}) ÷ {d.speedMps.toFixed(1)} m/s × 1000 = {ms(d.arrivalGapMs)}
-            <br />
-            {ms(d.arrivalGapMs)} + {ms(d.offsetMs)} offset = {d.clamped ? `${ms(d.arrivalGapMs + d.offsetMs)}, raised to 0.0 ms` : ms(d.delayMs)}
-          </p>
+          <p className="working-intro">Lined up with {d.mainSpeaker.name}, the nearest main speaker.</p>
+          <ol className="working">
+            <li>
+              <span>Speed of sound</span>
+              331.3 + 0.606 × {d.temperatureC.toFixed(1)} °C = {d.speedMps.toFixed(1)} m/s
+            </li>
+            <li>
+              <span>Arrival gap</span>({m(d.mainDistanceM)} − {m(d.delayDistanceM)}) ÷ {d.speedMps.toFixed(1)} m/s × 1000 = {ms(d.arrivalGapMs)}
+            </li>
+            <li>
+              <span>Add the offset</span>
+              {ms(d.arrivalGapMs)} + {ms(d.offsetMs)} = {d.clamped ? `${ms(d.arrivalGapMs + d.offsetMs)}, raised to 0.0 ms` : ms(d.delayMs)}
+            </li>
+          </ol>
           {d.clamped && (
             <p className="warning">
               <TriangleAlert size={16} aria-hidden="true" />

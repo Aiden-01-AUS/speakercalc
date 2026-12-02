@@ -2,6 +2,7 @@ import { useRef, type Dispatch, type KeyboardEvent, type PointerEvent } from 're
 import type { Point } from '../acoustics/geometry'
 import type { Listener, PlacedSpeaker, PlanState } from '../model/room'
 import type { PlanAction } from '../model/roomReducer'
+import { speakerWarnings } from '../model/warnings'
 
 interface Props {
   state: PlanState
@@ -158,18 +159,27 @@ export function RoomView({ state, dispatch }: Props) {
           )
         })}
 
+      {/* A hint in the middle of an empty room */}
+      {state.speakers.length === 0 && state.listeners.length === 0 && (
+        <text className="label faint" x={widthM / 2} y={lengthM / 2} fontSize={font} textAnchor="middle">
+          Press “Add speaker” to start
+        </text>
+      )}
+
       {/* Speakers */}
       {state.speakers.map((s) => {
         const cx = s.position.x
         const cy = svgY(s.position.y)
         const selected = s.id === state.selectedId
+        const model = state.models.find((m) => m.id === s.modelId)
+        const overLimit = model ? speakerWarnings(model, s.powerW).length > 0 : false
         return (
           <g
             key={s.id}
-            className={`speaker ${s.role}${selected ? ' selected' : ''}`}
+            className={`speaker ${s.role}${selected ? ' selected' : ''}${overLimit ? ' over-limit' : ''}`}
             tabIndex={0}
             role="button"
-            aria-label={`${s.name}, ${s.role} speaker, ${formatM(s.position.x)} across, ${formatM(s.position.y)} from the stage. Arrow keys move it, Delete removes it.`}
+            aria-label={`${s.name}, ${s.role} speaker${overLimit ? ', pushed past its limits' : ''}, ${formatM(s.position.x)} across, ${formatM(s.position.y)} from the stage. Arrow keys move it, Delete removes it.`}
             aria-pressed={selected}
             onPointerDown={(e) => startDrag(e, s)}
             onFocus={() => dispatch({ type: 'select', id: s.id })}
@@ -190,8 +200,16 @@ export function RoomView({ state, dispatch }: Props) {
               {s.name}
             </text>
             <text className="label faint" x={cx} y={cy + marker * 1.6} fontSize={font * 0.75} textAnchor="middle">
-              {state.models.find((m) => m.id === s.modelId)?.model ?? '?'}, {Math.round(s.powerW)} W
+              {model?.model ?? '?'}, {Math.round(s.powerW)} W
             </text>
+            {overLimit && (
+              <g className="badge" aria-hidden="true">
+                <circle cx={cx + marker * 0.85} cy={cy - marker * 0.7} r={marker * 0.42} />
+                <text x={cx + marker * 0.85} y={cy - marker * 0.7} fontSize={marker * 0.6} textAnchor="middle" dominantBaseline="central">
+                  !
+                </text>
+              </g>
+            )}
           </g>
         )
       })}
