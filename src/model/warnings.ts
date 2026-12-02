@@ -1,4 +1,5 @@
 import { splAtDistanceDb } from '../acoustics/acoustics'
+import { modelOf, type PlacedSpeaker } from './room'
 import type { SpeakerModel } from './speakerLibrary'
 
 /**
@@ -15,6 +16,12 @@ export function speakerWarnings(model: SpeakerModel, powerW: number): string[] {
     warnings.push(`It would make ${atOneMetre.toFixed(1)} dB at 1 m, above its ${model.maxSplDb.toFixed(1)} dB max SPL.`)
   }
   return warnings
+}
+
+/** The warnings for a placed speaker, from its model in the library (none if the model is missing). */
+export function warningsFor(models: readonly SpeakerModel[], speaker: PlacedSpeaker): string[] {
+  const model = modelOf(models, speaker)
+  return model ? speakerWarnings(model, speaker.powerW) : []
 }
 
 function round(w: number): string {

@@ -1,15 +1,15 @@
-import type { PlanState } from '../model/room'
-import { delaysAtListener, levelsAtListener } from '../model/results'
-import { modelLabel } from '../model/speakerLibrary'
-import { speakerWarnings } from '../model/warnings'
 import { OFF_AXIS_FLOOR_DB, speedOfSound } from '../acoustics/acoustics'
-import { db, deg, m, ms, term } from './format'
-import { RoomView } from './RoomView'
-import { MapLegend } from './MapLegend'
-import type { LevelMap } from '../model/levelMap'
-import { EVEN_SPREAD_DB, FAIR_SPREAD_DB, type Coverage } from '../model/coverage'
-import { spotText, VERDICT_TEXT } from './CoveragePanel'
 import { ECHO_LIMIT_MS, type BestDelays } from '../model/bestDelay'
+import { EVEN_SPREAD_DB, FAIR_SPREAD_DB, type Coverage } from '../model/coverage'
+import type { LevelMap } from '../model/levelMap'
+import { delaysAtListener, levelsAtListener } from '../model/results'
+import { modelOf, type PlanState } from '../model/room'
+import { modelLabel } from '../model/speakerLibrary'
+import { warningsFor } from '../model/warnings'
+import { spotText, VERDICT_TEXT } from './CoveragePanel'
+import { db, deg, m, ms, term } from './format'
+import { MapLegend } from './MapLegend'
+import { RoomView } from './RoomView'
 
 interface Props {
   state: PlanState
@@ -95,8 +95,8 @@ export function WorkedSheet({ state, map = null, coverage = null, best = null }:
             </thead>
             <tbody>
               {state.speakers.map((s) => {
-                const model = state.models.find((mo) => mo.id === s.modelId)
-                const warnings = model ? speakerWarnings(model, s.powerW) : []
+                const model = modelOf(state.models, s)
+                const warnings = warningsFor(state.models, s)
                 return (
                   <tr key={s.id}>
                     <td>{s.name}</td>

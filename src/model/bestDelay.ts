@@ -1,9 +1,9 @@
 import { arrivalGapMs, delayTime, speedOfSound } from '../acoustics/acoustics'
-import { speakerLevelAt } from './speakerLevel'
 import { distance3d, type Point } from '../acoustics/geometry'
 import { seatsIn } from './coverage'
 import { NO_MAIN_PROBLEM, nearestMain } from './results'
-import { DEFAULT_EAR_HEIGHT_M, type AudienceArea, type PlacedSpeaker, type PlanState } from './room'
+import { DEFAULT_EAR_HEIGHT_M, modelOf, type AudienceArea, type PlacedSpeaker, type PlanState } from './room'
+import { speakerLevelAt } from './speakerLevel'
 
 /**
  * The best single delay setting for each delay speaker.
@@ -65,7 +65,7 @@ export function bestDelays(state: PlanState): BestDelays {
   const { temperatureC, offsetMs } = state
   const distanceTo = (s: PlacedSpeaker, seat: Point) => distance3d(s.position, s.heightM, seat, DEFAULT_EAR_HEIGHT_M)
   const levelAt = (s: PlacedSpeaker, seat: Point) => {
-    const model = state.models.find((m) => m.id === s.modelId)
+    const model = modelOf(state.models, s)
     return model ? speakerLevelAt(s, model, seat, DEFAULT_EAR_HEIGHT_M).splDb : null
   }
 

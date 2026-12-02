@@ -8,7 +8,7 @@ import {
   speedOfSound,
 } from '../acoustics/acoustics'
 import { distance, distance3d } from '../acoustics/geometry'
-import type { Listener, PlacedSpeaker, PlanState } from './room'
+import { modelOf, type Listener, type PlacedSpeaker, type PlanState } from './room'
 import type { SpeakerModel } from './speakerLibrary'
 import { speakerLevelAt } from './speakerLevel'
 
@@ -50,7 +50,7 @@ export interface ListenerLevels {
 
 export function levelsAtListener(state: PlanState, listener: Listener): ListenerLevels {
   const rows = state.speakers.map((speaker) => {
-    const model = state.models.find((m) => m.id === speaker.modelId) ?? null
+    const model = modelOf(state.models, speaker) ?? null
     const distanceM = distance3d(speaker.position, speaker.heightM, listener.position, listener.heightM)
     const level = model ? speakerLevelAt(speaker, model, listener.position, listener.heightM) : null
     return {

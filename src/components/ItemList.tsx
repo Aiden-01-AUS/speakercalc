@@ -2,7 +2,7 @@ import type { Dispatch } from 'react'
 import { TriangleAlert } from 'lucide-react'
 import { rectCentre, STAGE_ID, type PlanState } from '../model/room'
 import type { PlanAction } from '../model/roomReducer'
-import { speakerWarnings } from '../model/warnings'
+import { warningsFor } from '../model/warnings'
 
 interface Props {
   state: PlanState
@@ -14,10 +14,7 @@ export function ItemList({ state, dispatch }: Props) {
   const stageCentre = rectCentre(state.stage)
   const rows = [
     { id: STAGE_ID, name: 'Stage', swatch: 'stage', at: stageCentre, overLimit: false },
-    ...state.speakers.map((s) => {
-      const model = state.models.find((m) => m.id === s.modelId)
-      return { id: s.id, name: s.name, swatch: s.role, at: s.position, overLimit: model ? speakerWarnings(model, s.powerW).length > 0 : false }
-    }),
+    ...state.speakers.map((s) => ({ id: s.id, name: s.name, swatch: s.role, at: s.position, overLimit: warningsFor(state.models, s).length > 0 })),
     ...state.listeners.map((l) => ({ id: l.id, name: l.name, swatch: 'listener', at: l.position, overLimit: false })),
   ]
 

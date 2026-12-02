@@ -61,6 +61,11 @@ export interface PlacedSpeaker {
   powerW: number
 }
 
+/** The library model a placed speaker uses, or undefined if it isn't in the library. */
+export function modelOf(models: readonly SpeakerModel[], speaker: PlacedSpeaker): SpeakerModel | undefined {
+  return models.find((m) => m.id === speaker.modelId)
+}
+
 /** A listening position: where a person stands or sits. */
 export interface Listener {
   id: string

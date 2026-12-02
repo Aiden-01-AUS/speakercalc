@@ -68,24 +68,24 @@ function nextName(speakers: readonly PlacedSpeaker[], role: SpeakerRole): string
 /** Where a new speaker appears, in metres, before the user drags it. */
 function startPosition(state: PlanState, role: SpeakerRole, mainsSoFar: number): Point {
   const { x1, y1, x2, y2 } = state.stage
-  const middleX = (x1 + x2) / 2
+  const centre = rectCentre(state.stage)
   if (role === 'main') {
     // At the middle of a stage edge: front (nearest y = 0), back, left, right.
     const byOrder = [
-      { x: middleX, y: y1 },
-      { x: middleX, y: y2 },
-      { x: x1, y: (y1 + y2) / 2 },
-      { x: x2, y: (y1 + y2) / 2 },
+      { x: centre.x, y: y1 },
+      { x: centre.x, y: y2 },
+      { x: x1, y: centre.y },
+      { x: x2, y: centre.y },
     ]
     if (mainsSoFar < byOrder.length) return byOrder[mainsSoFar]
     // Any more go along the front edge, 2 m further out each time, left then right of the middle.
     const extra = mainsSoFar - byOrder.length
     const sideM = (Math.floor(extra / 2) + 1) * STEP_APART_M * (extra % 2 === 0 ? -1 : 1)
-    return { x: Math.min(Math.max(middleX + sideM, x1), x2), y: y1 }
+    return { x: Math.min(Math.max(centre.x + sideM, x1), x2), y: y1 }
   }
   // Delays start halfway between the back of the stage and the back wall, stepped apart.
   const delaysSoFar = state.speakers.length - mainsSoFar
-  return clampToRoom({ x: middleX, y: (y2 + state.room.lengthM) / 2 + delaysSoFar * STEP_APART_M }, state.room)
+  return clampToRoom({ x: centre.x, y: (y2 + state.room.lengthM) / 2 + delaysSoFar * STEP_APART_M }, state.room)
 }
 
 /**
@@ -199,9 +199,9 @@ export function planReducer(state: PlanState, action: PlanAction): PlanState {
 
     case 'addListener': {
       // Three quarters of the way from the back of the stage to the back wall, stepped across.
-      const { x1, x2, y2 } = state.stage
+      const { y2 } = state.stage
       const position = clampToRoom(
-        { x: (x1 + x2) / 2 + state.listeners.length * STEP_APART_M, y: y2 + 0.75 * (state.room.lengthM - y2) },
+        { x: rectCentre(state.stage).x + state.listeners.length * STEP_APART_M, y: y2 + 0.75 * (state.room.lengthM - y2) },
         state.room,
       )
       const listener: Listener = {

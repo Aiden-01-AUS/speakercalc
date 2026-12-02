@@ -1,12 +1,12 @@
 import { useRef, type Dispatch, type KeyboardEvent, type PointerEvent } from 'react'
-import type { Point } from '../acoustics/geometry'
-import { rectCentre, rectSize, STAGE_CLEARANCE_M, STAGE_ID, type Listener, type PlacedSpeaker, type PlanState } from '../model/room'
-import type { PlanAction } from '../model/roomReducer'
-import { speakerWarnings } from '../model/warnings'
-import { bandIndex, type LevelMap } from '../model/levelMap'
-import { m } from './format'
-import type { Coverage } from '../model/coverage'
+import { distance, type Point } from '../acoustics/geometry'
 import type { BestDelays } from '../model/bestDelay'
+import type { Coverage } from '../model/coverage'
+import { bandIndex, type LevelMap } from '../model/levelMap'
+import { modelOf, rectCentre, rectSize, STAGE_CLEARANCE_M, STAGE_ID, type Listener, type PlacedSpeaker, type PlanState } from '../model/room'
+import type { PlanAction } from '../model/roomReducer'
+import { warningsFor } from '../model/warnings'
+import { m } from './format'
 
 interface Props {
   state: PlanState
@@ -19,6 +19,17 @@ interface Props {
   best?: BestDelays | null
   /** Told where the pointer is in the room (metres), or null when it leaves. */
   onPointerAt?: (point: Point | null) => void
+}
+
+/** Distance a speaker moves per arrow-key press, in metres (Shift: 1 m). */
+const NUDGE_M = 0.1
+
+/** Grid spacings to choose from, in metres. */
+const GRID_STEPS_M = [1, 2, 5, 10, 20, 50]
+
+/** The finest grid that draws no more than about 25 lines along the long side. */
+function gridStepM(longestSideM: number): number {
+  return GRID_STEPS_M.find((step) => longestSideM / step <= 25) ?? 50
 }
 
 /** How far an arrow key moves the selected thing, in metres (Shift: 1 m), or null for other keys. */
@@ -38,17 +49,6 @@ type Drag =
   | { kind: 'item'; id: string; grabOffset: Point }
   | { kind: 'stage'; grabOffset: Point; widthM: number; depthM: number }
   | { kind: 'corner'; fixed: Point }
-
-/** Grid spacings to choose from, in metres. */
-const GRID_STEPS_M = [1, 2, 5, 10, 20, 50]
-
-/** The finest grid that draws no more than about 25 lines along the long side. */
-export function gridStepM(longestSideM: number): number {
-  return GRID_STEPS_M.find((step) => longestSideM / step <= 25) ?? 50
-}
-
-/** Distance a speaker moves per arrow-key press, in metres (Shift: 1 m). */
-const NUDGE_M = 0.1
 
 /**
  * The room seen from above, drawn to scale.
@@ -151,6 +151,10 @@ export function RoomView({ state, dispatch, map = null, coverage = null, best = 
   const gridYs = range(step, lengthM, step)
   const marker = 0.9 * unit
   const font = 0.85 * unit
+  const stageSize = rectSize(state.stage)
+  const stageCentre = rectCentre(state.stage)
+  const selectedSpeaker = state.speakers.find((s) => s.id === state.selectedId)
+  const selectedModel = selectedSpeaker && modelOf(state.models, selectedSpeaker)
 
   return (
     <svg
@@ -200,7 +204,7 @@ export function RoomView({ state, dispatch, map = null, coverage = null, best = 
         className={`stage-item${state.selectedId === STAGE_ID ? ' selected' : ''}`}
         tabIndex={0}
         role="button"
-        aria-label={`Stage, ${m(state.stage.x2 - state.stage.x1)} across by ${m(state.stage.y2 - state.stage.y1)} along. Drag or use the arrow keys to move it.`}
+        aria-label={`Stage, ${m(stageSize.widthM)} across by ${m(stageSize.depthM)} along. Drag or use the arrow keys to move it.`}
         aria-pressed={state.selectedId === STAGE_ID}
         onPointerDown={startStageDrag}
         onFocus={() => dispatch({ type: 'select', id: STAGE_ID })}
@@ -210,13 +214,13 @@ export function RoomView({ state, dispatch, map = null, coverage = null, best = 
           className="stage"
           x={state.stage.x1}
           y={svgY(state.stage.y2)}
-          width={state.stage.x2 - state.stage.x1}
-          height={state.stage.y2 - state.stage.y1}
+          width={stageSize.widthM}
+          height={stageSize.depthM}
         />
         <text
           className="label stage-label"
-          x={(state.stage.x1 + state.stage.x2) / 2}
-          y={svgY((state.stage.y1 + state.stage.y2) / 2)}
+          x={stageCentre.x}
+          y={svgY(stageCentre.y)}
           fontSize={font}
           dominantBaseline="middle"
           textAnchor="middle"
@@ -253,8 +257,8 @@ export function RoomView({ state, dispatch, map = null, coverage = null, best = 
           aria-hidden="true"
           x={state.stage.x1 - STAGE_CLEARANCE_M}
           y={svgY(state.stage.y2 + STAGE_CLEARANCE_M)}
-          width={state.stage.x2 - state.stage.x1 + 2 * STAGE_CLEARANCE_M}
-          height={state.stage.y2 - state.stage.y1 + 2 * STAGE_CLEARANCE_M}
+          width={stageSize.widthM + 2 * STAGE_CLEARANCE_M}
+          height={stageSize.depthM + 2 * STAGE_CLEARANCE_M}
           rx={STAGE_CLEARANCE_M}
           clipPath="url(#room-clip)"
         />
@@ -331,7 +335,7 @@ export function RoomView({ state, dispatch, map = null, coverage = null, best = 
         state.speakers.map((s) => {
           const a = { x: s.position.x, y: svgY(s.position.y) }
           const b = { x: activeListener.position.x, y: svgY(activeListener.position.y) }
-          const metres = Math.hypot(b.x - a.x, b.y - a.y)
+          const metres = distance(s.position, activeListener.position)
           return (
             <g key={`line-${s.id}`} className="sightline" aria-hidden="true">
               <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} />
@@ -350,36 +354,29 @@ export function RoomView({ state, dispatch, map = null, coverage = null, best = 
       )}
 
       {/* The selected speaker's horizontal coverage: the area within its coverage angle */}
-      {(() => {
-        const s = state.speakers.find((sp) => sp.id === state.selectedId)
-        const model = s && state.models.find((m) => m.id === s.modelId)
-        if (!s || !model || model.coverageHorizontalDeg >= 360) return null
-        const r = Math.max(widthM, lengthM) * 0.25
-        const at = (deg: number) => ({
-          x: s.position.x + Math.sin((deg * Math.PI) / 180) * r,
-          y: svgY(s.position.y) - Math.cos((deg * Math.PI) / 180) * r,
-        })
-        const half = model.coverageHorizontalDeg / 2
-        const a = at(s.aimDeg - half)
-        const b = at(s.aimDeg + half)
-        const large = model.coverageHorizontalDeg > 180 ? 1 : 0
-        return (
-          <path
-            className="coverage-wedge"
-            aria-hidden="true"
-            clipPath="url(#room-clip)"
-            d={`M ${s.position.x} ${svgY(s.position.y)} L ${a.x} ${a.y} A ${r} ${r} 0 ${large} 1 ${b.x} ${b.y} Z`}
-          />
-        )
-      })()}
+      {selectedSpeaker && selectedModel && selectedModel.coverageHorizontalDeg < 360 && (
+        <path
+          className="coverage-wedge"
+          aria-hidden="true"
+          clipPath="url(#room-clip)"
+          d={wedgePath(
+            { x: selectedSpeaker.position.x, y: svgY(selectedSpeaker.position.y) },
+            selectedSpeaker.aimDeg,
+            selectedModel.coverageHorizontalDeg,
+            Math.max(widthM, lengthM) * 0.25,
+          )}
+        />
+      )}
 
       {/* Speakers */}
       {state.speakers.map((s) => {
         const cx = s.position.x
         const cy = svgY(s.position.y)
         const selected = s.id === state.selectedId
-        const model = state.models.find((m) => m.id === s.modelId)
-        const overLimit = model ? speakerWarnings(model, s.powerW).length > 0 : false
+        const model = modelOf(state.models, s)
+        const overLimit = warningsFor(state.models, s).length > 0
+        const label = labelPlaces(s, state.room, cx, cy, marker, font)
+        const tip = towards(s.aimDeg, marker * 2)
         return (
           <g
             key={s.id}
@@ -400,8 +397,8 @@ export function RoomView({ state, dispatch, map = null, coverage = null, best = 
               className="aim"
               x1={cx}
               y1={cy}
-              x2={cx + Math.sin((s.aimDeg * Math.PI) / 180) * marker * 2}
-              y2={cy - Math.cos((s.aimDeg * Math.PI) / 180) * marker * 2}
+              x2={cx + tip.x}
+              y2={cy + tip.y}
             />
             {s.role === 'main' ? (
               <rect className="mark" x={cx - marker / 2} y={cy - marker / 2} width={marker} height={marker} />
@@ -411,19 +408,12 @@ export function RoomView({ state, dispatch, map = null, coverage = null, best = 
                 points={`${cx},${cy - marker * 0.65} ${cx + marker * 0.6},${cy + marker * 0.45} ${cx - marker * 0.6},${cy + marker * 0.45}`}
               />
             )}
-            {(() => {
-              const at = labelPlaces(s, state.room, cx, cy, marker, font)
-              return (
-                <>
-                  <text className="label name" x={at.x} y={at.nameY} fontSize={font} textAnchor={at.anchor}>
-                    {s.name}
-                  </text>
-                  <text className="label faint" x={at.x} y={at.modelY} fontSize={font * 0.75} textAnchor={at.anchor}>
-                    {model?.model ?? '?'}, {Math.round(s.powerW)} W
-                  </text>
-                </>
-              )
-            })()}
+            <text className="label name" x={label.x} y={label.nameY} fontSize={font} textAnchor={label.anchor}>
+              {s.name}
+            </text>
+            <text className="label faint" x={label.x} y={label.modelY} fontSize={font * 0.75} textAnchor={label.anchor}>
+              {model?.model ?? '?'}, {Math.round(s.powerW)} W
+            </text>
             {overLimit && (
               <g className="badge" aria-hidden="true">
                 <circle cx={cx + marker * 0.85} cy={cy - marker * 0.7} r={marker * 0.42} />
@@ -438,28 +428,18 @@ export function RoomView({ state, dispatch, map = null, coverage = null, best = 
 
       {/* Corner handles on the selected stage, above everything so they can always be grabbed */}
       {state.selectedId === STAGE_ID &&
-        (() => {
-          const { x1, y1, x2, y2 } = state.stage
-          const h = marker * 0.7
-          const corners = [
-            { at: { x: x1, y: y1 }, fixed: { x: x2, y: y2 }, name: 'front left' },
-            { at: { x: x2, y: y1 }, fixed: { x: x1, y: y2 }, name: 'front right' },
-            { at: { x: x1, y: y2 }, fixed: { x: x2, y: y1 }, name: 'back left' },
-            { at: { x: x2, y: y2 }, fixed: { x: x1, y: y1 }, name: 'back right' },
-          ]
-          return corners.map((c) => (
-            <rect
-              key={c.name}
-              className="stage-handle"
-              aria-label={`Resize the stage from its ${c.name} corner`}
-              x={c.at.x - h / 2}
-              y={svgY(c.at.y) - h / 2}
-              width={h}
-              height={h}
-              onPointerDown={(e) => startCornerDrag(e, c.fixed)}
-            />
-          ))
-        })()}
+        stageCorners(state.stage).map((c) => (
+          <rect
+            key={c.name}
+            className="stage-handle"
+            aria-label={`Resize the stage from its ${c.name} corner`}
+            x={c.at.x - (marker * 0.7) / 2}
+            y={svgY(c.at.y) - (marker * 0.7) / 2}
+            width={marker * 0.7}
+            height={marker * 0.7}
+            onPointerDown={(e) => startCornerDrag(e, c.fixed)}
+          />
+        ))}
 
       {/* Listeners */}
       {state.listeners.map((l) => {
@@ -507,6 +487,30 @@ function labelPlaces(speaker: PlacedSpeaker, room: { widthM: number; lengthM: nu
   return below
     ? { x: cx, anchor: 'middle' as const, nameY: cy + marker * 1.6 + font * 0.2, modelY: cy + marker * 1.6 + font * 1.05 }
     : { x: cx, anchor: 'middle' as const, nameY: cy - marker * 1.3 - font * 0.85, modelY: cy - marker * 1.3 }
+}
+
+/** A step of `length` in the direction `aimDeg` (0° up the plan, 90° to the right), in SVG units (y down the screen). */
+function towards(aimDeg: number, length: number): Point {
+  const rad = (aimDeg * Math.PI) / 180
+  return { x: Math.sin(rad) * length, y: -Math.cos(rad) * length }
+}
+
+/** The SVG path of a speaker's coverage wedge: from its centre (SVG units) out to radius r across its coverage angle. */
+function wedgePath(centre: Point, aimDeg: number, coverageDeg: number, r: number): string {
+  const a = towards(aimDeg - coverageDeg / 2, r)
+  const b = towards(aimDeg + coverageDeg / 2, r)
+  const large = coverageDeg > 180 ? 1 : 0
+  return `M ${centre.x} ${centre.y} L ${centre.x + a.x} ${centre.y + a.y} A ${r} ${r} 0 ${large} 1 ${centre.x + b.x} ${centre.y + b.y} Z`
+}
+
+/** The stage's four corners, each with the corner opposite it (which stays put while that corner is dragged). */
+function stageCorners({ x1, y1, x2, y2 }: PlanState['stage']) {
+  return [
+    { at: { x: x1, y: y1 }, fixed: { x: x2, y: y2 }, name: 'front left' },
+    { at: { x: x2, y: y1 }, fixed: { x: x1, y: y2 }, name: 'front right' },
+    { at: { x: x1, y: y2 }, fixed: { x: x2, y: y1 }, name: 'back left' },
+    { at: { x: x2, y: y2 }, fixed: { x: x1, y: y1 }, name: 'back right' },
+  ]
 }
 
 function range(start: number, endExclusive: number, step: number): number[] {

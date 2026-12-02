@@ -1,9 +1,9 @@
 import { useId, useState, type Dispatch } from 'react'
 import { TriangleAlert, Trash2 } from 'lucide-react'
-import { heightProblem, tiltProblem, type PlacedSpeaker, type SpeakerRole } from '../model/room'
+import { heightProblem, modelOf, tiltProblem, type PlacedSpeaker, type SpeakerRole } from '../model/room'
 import type { PlanAction } from '../model/roomReducer'
 import { modelLabel, type SpeakerModel } from '../model/speakerLibrary'
-import { speakerWarnings } from '../model/warnings'
+import { warningsFor } from '../model/warnings'
 import { NumberField } from './NumberField'
 
 interface Props {
@@ -15,8 +15,8 @@ interface Props {
 /** Details of the selected speaker: name, role, model, power, position, and Remove. */
 export function SpeakerPanel({ speaker, models, dispatch }: Props) {
   const { id, position } = speaker
-  const model = models.find((m) => m.id === speaker.modelId)
-  const warnings = model ? speakerWarnings(model, speaker.powerW) : []
+  const model = modelOf(models, speaker)
+  const warnings = warningsFor(models, speaker)
 
   return (
     <section className="card" aria-labelledby="selected-heading">

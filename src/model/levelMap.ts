@@ -1,7 +1,7 @@
 import { combineLevelsDb } from '../acoustics/acoustics'
 import type { Point } from '../acoustics/geometry'
 import { speakerLevelAt } from './speakerLevel'
-import { DEFAULT_EAR_HEIGHT_M, type PlanState, type Rect } from './room'
+import { DEFAULT_EAR_HEIGHT_M, modelOf, rectSize, type PlanState, type Rect } from './room'
 
 /**
  * The loudness map: the combined level at the centre of every square on a
@@ -51,7 +51,7 @@ export function mapStepM(widthM: number, lengthM: number): number {
  */
 export function totalLevelAt(state: PlanState, point: Point, earHeightM = DEFAULT_EAR_HEIGHT_M): number | null {
   const levels = state.speakers.map((s) => {
-    const model = state.models.find((m) => m.id === s.modelId)
+    const model = modelOf(state.models, s)
     return model ? speakerLevelAt(s, model, point, earHeightM).splDb : null
   })
   return combineLevelsDb(levels)
@@ -63,8 +63,7 @@ export function totalLevelAt(state: PlanState, point: Point, earHeightM = DEFAUL
  * of squares cut short by the far edges are kept inside the area.
  */
 export function gridSpots(area: Rect): { stepM: number; cols: number; rows: number; spots: Point[] } {
-  const widthM = area.x2 - area.x1
-  const lengthM = area.y2 - area.y1
+  const { widthM, depthM: lengthM } = rectSize(area)
   const stepM = mapStepM(Math.max(widthM, 0.01), Math.max(lengthM, 0.01))
   const cols = Math.max(1, Math.ceil(widthM / stepM))
   const rows = Math.max(1, Math.ceil(lengthM / stepM))
