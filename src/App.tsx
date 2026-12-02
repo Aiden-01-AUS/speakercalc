@@ -22,6 +22,7 @@ import { ResultsPanel } from './components/ResultsPanel'
 import { RoomKey } from './components/RoomKey'
 import { RoomSizeInputs } from './components/RoomSizeInputs'
 import { RoomView } from './components/RoomView'
+import { SectionPanel } from './components/SectionPanel'
 import { SnapControls } from './components/SnapControls'
 import { SoundControls } from './components/SoundControls'
 import { SpeakerLibraryPanel } from './components/SpeakerLibraryPanel'
@@ -139,60 +140,63 @@ function App() {
             <SpeakerLibraryPanel models={models} dispatch={dispatch} />
           </aside>
 
-          <Card
-            panel="room"
-            className="room-card"
-            headClassName="room-head"
-            title={
-              <>
-                <Ruler size={18} aria-hidden="true" /> Stadium
-              </>
-            }
-            aside={
-              <div className="room-settings">
-                <RoomSizeInputs room={room} dispatch={dispatch} />
-                <div className="temperature">
-                  <NumberField
-                    label="Air temp (°C)"
-                    value={temperatureC}
-                    step={1}
-                    decimals={1}
-                    check={temperatureProblem}
-                    onCommit={(t) => dispatch({ type: 'setTemperature', temperatureC: t })}
-                  />
+          <div className="middle">
+            <Card
+              panel="room"
+              className="room-card"
+              headClassName="room-head"
+              title={
+                <>
+                  <Ruler size={18} aria-hidden="true" /> Stadium
+                </>
+              }
+              aside={
+                <div className="room-settings">
+                  <RoomSizeInputs room={room} dispatch={dispatch} />
+                  <div className="temperature">
+                    <NumberField
+                      label="Air temp (°C)"
+                      value={temperatureC}
+                      step={1}
+                      decimals={1}
+                      check={temperatureProblem}
+                      onCommit={(t) => dispatch({ type: 'setTemperature', temperatureC: t })}
+                    />
+                  </div>
                 </div>
-              </div>
-            }
-          >
-            <button type="button" className="stage-summary" onClick={() => dispatch({ type: 'select', id: STAGE_ID })}>
-              Stage: {stageSize.widthM.toFixed(2)} × {stageSize.depthM.toFixed(2)} m, centre ({stageCentre.x.toFixed(2)}, {stageCentre.y.toFixed(2)}{' '}
-              m). Change…
-            </button>
-            <label className="map-toggle">
-              <input type="checkbox" checked={showMap} onChange={(e) => setShowMap(e.target.checked)} /> Show loudness map
-            </label>
-            <SnapControls on={snapOn} setOn={setSnapOn} stepM={snapStepM} setStepM={setSnapStepM} />
-            <SoundControls
-              timeMs={soundTimeMs}
-              setTimeMs={setSoundTimeMs}
-              endMs={soundEnd}
-              starts={starts}
-              repeat={repeatPulses}
-              setRepeat={setRepeatPulses}
-            />
-            <RoomView state={state} dispatch={dispatch} map={map} coverage={coverage} best={best} rings={rings} snapStepM={snapOn ? snapStepM : null} onPointerAt={setPointer} />
-            {map && (
-              <MapLegend
-                map={map}
-                pointerText={
-                  pointer
-                    ? `At ${pointer.x.toFixed(2)} m across, ${pointer.y.toFixed(2)} m along: ${pointerLevel === null ? 'no sound' : `${pointerLevel.toFixed(1)} dB`}`
-                    : 'Point at the stadium to read the level there.'
-                }
+              }
+            >
+              <button type="button" className="stage-summary" onClick={() => dispatch({ type: 'select', id: STAGE_ID })}>
+                Stage: {stageSize.widthM.toFixed(2)} × {stageSize.depthM.toFixed(2)} m, centre ({stageCentre.x.toFixed(2)}, {stageCentre.y.toFixed(2)}{' '}
+                m). Change…
+              </button>
+              <label className="map-toggle">
+                <input type="checkbox" checked={showMap} onChange={(e) => setShowMap(e.target.checked)} /> Show loudness map
+              </label>
+              <SnapControls on={snapOn} setOn={setSnapOn} stepM={snapStepM} setStepM={setSnapStepM} />
+              <SoundControls
+                timeMs={soundTimeMs}
+                setTimeMs={setSoundTimeMs}
+                endMs={soundEnd}
+                starts={starts}
+                repeat={repeatPulses}
+                setRepeat={setRepeatPulses}
               />
-            )}
-            <RoomKey />
-          </Card>
+              <RoomView state={state} dispatch={dispatch} map={map} coverage={coverage} best={best} rings={rings} snapStepM={snapOn ? snapStepM : null} onPointerAt={setPointer} />
+              {map && (
+                <MapLegend
+                  map={map}
+                  pointerText={
+                    pointer
+                      ? `At ${pointer.x.toFixed(2)} m across, ${pointer.y.toFixed(2)} m along: ${pointerLevel === null ? 'no sound' : `${pointerLevel.toFixed(1)} dB`}`
+                      : 'Point at the stadium to read the level there.'
+                  }
+                />
+              )}
+              <RoomKey />
+            </Card>
+            <SectionPanel state={state} />
+          </div>
 
           <div className="right">
             <ResultsPanel state={state} />

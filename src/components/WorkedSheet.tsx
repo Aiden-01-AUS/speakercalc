@@ -3,14 +3,17 @@ import { OFF_AXIS_FLOOR_DB, speedOfSound } from '../acoustics/acoustics'
 import { ECHO_LIMIT_MS, type BestDelays } from '../model/bestDelay'
 import { EVEN_SPREAD_DB, FAIR_SPREAD_DB, type Coverage } from '../model/coverage'
 import type { LevelMap } from '../model/levelMap'
+import { levelSection, SECTION_TABLE_STEP_M, sectionTable } from '../model/levelSection'
 import { delaysAtListener, levelsAtListener } from '../model/results'
 import { modelOf, type PlanState } from '../model/room'
 import { modelLabel } from '../model/speakerLibrary'
 import { warningsFor } from '../model/warnings'
 import { spotText, VERDICT_TEXT } from './CoveragePanel'
 import { db, deg, m, ms, term } from './format'
+import { LevelSectionChart } from './LevelSectionChart'
 import { MapLegend } from './MapLegend'
 import { RoomView } from './RoomView'
+import { SectionTable } from './SectionTable'
 
 interface Props {
   state: PlanState
@@ -208,6 +211,8 @@ function Sheet({ state, map = null, coverage = null, best = null }: Props) {
         )
       })}
 
+      {state.speakers.length > 0 && <SheetSection state={state} />}
+
       {best && (best.problem || best.delays.length > 0) && (
         <section>
           <h2>Best delay for each delay speaker</h2>
@@ -280,6 +285,25 @@ function Sheet({ state, map = null, coverage = null, best = null }: Props) {
         <p className="sheet-note">Numbers are rounded for display: metres to 2 decimal places, dB and ms to 1. Working terms are shown to 2.</p>
       </section>
     </article>
+  )
+}
+
+/** Level along a line: the graph, then its numbers, so the graph can be checked. */
+function SheetSection({ state }: { state: PlanState }) {
+  const listener = state.listeners.find((l) => l.id === state.activeListenerId) ?? null
+  const section = levelSection(state, listener)
+  return (
+    <section className="sheet-section">
+      <h2>Level along a line</h2>
+      <p>
+        From the front wall to the back wall at {m(section.xM)} across,{' '}
+        {listener ? `through ${listener.name}` : 'down the middle of the stadium'}, ears {m(section.earHeightM)} up. Each speaker's level is worked
+        out as in the Speakers section (inverse square law plus off-axis loss); the combined level is 10 × log10(Σ 10^(L/10)). Graph every{' '}
+        {m(section.stepM)}; numbers every {SECTION_TABLE_STEP_M} m{listener ? ` and at ${listener.name}` : ''}.
+      </p>
+      <LevelSectionChart section={section} stage={state.stage} interactive={false} />
+      <SectionTable section={section} rows={sectionTable(state, section)} />
+    </section>
   )
 }
 
