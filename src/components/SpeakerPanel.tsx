@@ -4,6 +4,7 @@ import { heightProblem, modelOf, tiltProblem, type PlacedSpeaker, type SpeakerRo
 import type { PlanAction } from '../model/roomReducer'
 import { modelLabel, type SpeakerModel } from '../model/speakerLibrary'
 import { warningsFor } from '../model/warnings'
+import { Card } from './Card'
 import { NumberField } from './NumberField'
 
 interface Props {
@@ -19,8 +20,7 @@ export function SpeakerPanel({ speaker, models, dispatch }: Props) {
   const warnings = warningsFor(models, speaker)
 
   return (
-    <section className="card" aria-labelledby="selected-heading">
-      <h2 id="selected-heading">Selected: {speaker.name}</h2>
+    <Card panel="selected" title={<>Selected: {speaker.name}</>}>
       {/* key resets the box when another speaker is selected or the name changes elsewhere */}
       <NameField key={`${id}:${speaker.name}`} name={speaker.name} onCommit={(name) => dispatch({ type: 'renameItem', id, name })} />
       <RoleField role={speaker.role} onChange={(role) => dispatch({ type: 'setRole', id, role })} />
@@ -48,7 +48,7 @@ export function SpeakerPanel({ speaker, models, dispatch }: Props) {
         <Trash2 size={16} aria-hidden="true" /> Remove speaker
       </button>
       <p className="hint">Tip: arrow keys move the selected speaker 0.1 m (1 m with Shift).</p>
-    </section>
+    </Card>
   )
 }
 

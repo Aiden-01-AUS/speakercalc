@@ -3,6 +3,7 @@ import { TriangleAlert } from 'lucide-react'
 import { rectCentre, STAGE_ID, type PlanState } from '../model/room'
 import type { PlanAction } from '../model/roomReducer'
 import { warningsFor } from '../model/warnings'
+import { Card } from './Card'
 
 interface Props {
   state: PlanState
@@ -19,8 +20,7 @@ export function ItemList({ state, dispatch }: Props) {
   ]
 
   return (
-    <section className="card" aria-labelledby="list-heading">
-      <h2 id="list-heading">In the stadium ({rows.length})</h2>
+    <Card panel="list" title={<>In the stadium ({rows.length})</>}>
       <ul className="speaker-list">
         {rows.map((row) => (
           <li key={row.id}>
@@ -40,6 +40,6 @@ export function ItemList({ state, dispatch }: Props) {
           </li>
         ))}
       </ul>
-    </section>
+    </Card>
   )
 }

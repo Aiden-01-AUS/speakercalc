@@ -1,6 +1,7 @@
 import type { Dispatch } from 'react'
 import { rectCentre, rectSize, STAGE_CLEARANCE_M, type Rect } from '../model/room'
 import type { PlanAction } from '../model/roomReducer'
+import { Card } from './Card'
 import { NumberField } from './NumberField'
 
 interface Props {
@@ -18,8 +19,7 @@ export function StagePanel({ stage, dispatch }: Props) {
   }
 
   return (
-    <section className="card" aria-labelledby="selected-heading">
-      <h2 id="selected-heading">Selected: Stage</h2>
+    <Card panel="selected" title={<>Selected: Stage</>}>
       <div className="pair">
         <NumberField label="Width, across (m)" value={widthM} step={1} onCommit={(w) => place({ widthM: w })} />
         <NumberField label="Depth, along (m)" value={depthM} step={1} onCommit={(d) => place({ depthM: d })} />
@@ -36,6 +36,6 @@ export function StagePanel({ stage, dispatch }: Props) {
         or its edge move with it. Spots on the stage or
         within {STAGE_CLEARANCE_M} m of it are not seats (dotted line).
       </p>
-    </section>
+    </Card>
   )
 }

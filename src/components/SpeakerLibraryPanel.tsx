@@ -2,6 +2,7 @@ import { useRef, useState, type Dispatch } from 'react'
 import { Upload } from 'lucide-react'
 import { modelLabel, parseSpeakerLibrary, type LibraryImport, type SpeakerModel } from '../model/speakerLibrary'
 import type { PlanAction } from '../model/roomReducer'
+import { Card } from './Card'
 
 interface Props {
   models: SpeakerModel[]
@@ -25,8 +26,7 @@ export function SpeakerLibraryPanel({ models, dispatch }: Props) {
   }
 
   return (
-    <section className="card" aria-labelledby="library-heading">
-      <h2 id="library-heading">Speaker library</h2>
+    <Card panel="library" title={<>Speaker library</>}>
       <details className="library">
         <summary>
           {models.length} model{models.length === 1 ? '' : 's'} available
@@ -81,6 +81,6 @@ export function SpeakerLibraryPanel({ models, dispatch }: Props) {
           )}
         </div>
       )}
-    </section>
+    </Card>
   )
 }

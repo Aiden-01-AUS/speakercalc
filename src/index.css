@@ -1146,3 +1146,49 @@ details.listen-for ul {
   gap: 0.3rem;
   font-size: 0.95rem;
 }
+
+/* Fold-away panels: click a heading to open or close its card */
+.card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.card-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.card-toggle:hover .card-chevron {
+  color: var(--focus);
+}
+
+.card-chevron {
+  color: var(--muted);
+  transition: transform 0.15s ease;
+}
+
+.card.closed .card-chevron {
+  transform: rotate(-90deg);
+}
+
+.card.closed h2 {
+  margin-bottom: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card-chevron {
+    transition: none;
+  }
+}

@@ -1,6 +1,7 @@
 import { Timer, TriangleAlert, User, Volume2 } from 'lucide-react'
 import type { PlanState } from '../model/room'
 import { delaysAtListener, levelsAtListener } from '../model/results'
+import { Card } from './Card'
 import { db, m, ms } from './format'
 
 interface Props {
@@ -14,14 +15,11 @@ export function ResultsPanel({ state }: Props) {
 
   if (!listener) {
     return (
-      <section className="card results" aria-labelledby="results-heading">
-        <h2 id="results-heading">
-          <User size={18} aria-hidden="true" /> Results
-        </h2>
+      <Card panel="results" className="results" title={<><User size={18} aria-hidden="true" /> Results</>}>
         <p className="hint">
           Press <strong>Add listener</strong> to see how loud it is at a spot, and the delay time for each delay speaker.
         </p>
-      </section>
+      </Card>
     )
   }
 
@@ -29,10 +27,7 @@ export function ResultsPanel({ state }: Props) {
   const { delays, problem } = delaysAtListener(state, listener)
 
   return (
-    <section className="card results" aria-labelledby="results-heading">
-      <h2 id="results-heading">
-        <User size={18} aria-hidden="true" /> {listener.name}
-      </h2>
+    <Card panel="results" className="results" title={<><User size={18} aria-hidden="true" /> {listener.name}</>}>
       <p className="hint">
         {m(listener.position.x)} across, {m(listener.position.y)} along, ears {m(listener.heightM)} up
       </p>
@@ -113,6 +108,6 @@ export function ResultsPanel({ state }: Props) {
           )}
         </div>
       ))}
-    </section>
+    </Card>
   )
 }

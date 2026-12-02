@@ -3,6 +3,7 @@ import { Headphones, Play, Square } from 'lucide-react'
 import { PrecedenceDemo, type DemoParams } from '../audio/precedenceDemo'
 import type { PlanState } from '../model/room'
 import { demoSettingsAt } from '../model/results'
+import { Card } from './Card'
 
 interface Props {
   state: PlanState
@@ -43,10 +44,7 @@ export function HearItPanel({ state }: Props) {
   }
 
   return (
-    <section className="card hear-it" aria-labelledby="hear-heading">
-      <h2 id="hear-heading">
-        <Headphones size={18} aria-hidden="true" /> Hear it
-      </h2>
+    <Card panel="hear" className="hear-it" title={<><Headphones size={18} aria-hidden="true" /> Hear it</>}>
       <p className="hint">
         Put on headphones and start quietly. The <strong>main speaker</strong> plays in your <strong>left</strong> ear, the{' '}
         <strong>delay speaker</strong> in your <strong>right</strong>.
@@ -125,7 +123,7 @@ export function HearItPanel({ state }: Props) {
           </li>
         </ul>
       </details>
-    </section>
+    </Card>
   )
 }
 

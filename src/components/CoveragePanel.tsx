@@ -3,6 +3,7 @@ import { Gauge } from 'lucide-react'
 import { EVEN_SPREAD_DB, FAIR_SPREAD_DB, type Coverage, type CoverageVerdict } from '../model/coverage'
 import { defaultAudienceArea, STAGE_CLEARANCE_M, type AudienceArea, type PlanState } from '../model/room'
 import type { PlanAction } from '../model/roomReducer'
+import { Card } from './Card'
 import { NumberField } from './NumberField'
 
 interface Props {
@@ -29,10 +30,7 @@ export function CoveragePanel({ state, coverage, dispatch }: Props) {
   const set = (patch: Partial<AudienceArea>) => area && dispatch({ type: 'setAudienceArea', area: { ...area, ...patch } })
 
   return (
-    <section className="card coverage" aria-labelledby="coverage-heading">
-      <h2 id="coverage-heading">
-        <Gauge size={18} aria-hidden="true" /> Coverage
-      </h2>
+    <Card panel="coverage" className="coverage" title={<><Gauge size={18} aria-hidden="true" /> Coverage</>}>
       <label className="map-toggle">
         <input
           type="checkbox"
@@ -77,6 +75,6 @@ export function CoveragePanel({ state, coverage, dispatch }: Props) {
           )}
         </>
       )}
-    </section>
+    </Card>
   )
 }

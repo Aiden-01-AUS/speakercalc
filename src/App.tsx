@@ -9,6 +9,7 @@ import { initialPlanState, rectCentre, rectSize, STAGE_ID, temperatureProblem } 
 import { planReducer } from './model/roomReducer'
 import { DEFAULT_SNAP_STEP_M } from './model/snap'
 import { ringStarts, shownSoundTimeMs, soundEndMs, soundRings } from './model/soundRings'
+import { Card } from './components/Card'
 import { CoveragePanel } from './components/CoveragePanel'
 import { DelaySettingsPanel } from './components/DelaySettingsPanel'
 import { HearItPanel } from './components/HearItPanel'
@@ -127,23 +128,27 @@ function App() {
             ) : selectedListener ? (
               <ListenerPanel key={selectedListener.id} listener={selectedListener} dispatch={dispatch} />
             ) : (
-              <section className="card" aria-labelledby="selected-heading">
-                <h2 id="selected-heading">Nothing selected</h2>
+              <Card panel="selected" title="Nothing selected">
                 <p className="hint">
                   Press <strong>Add main</strong>, <strong>Add delay</strong> or <strong>Add listener</strong>, then drag it into place. Click anything in the stadium to
                   change it.
                 </p>
-              </section>
+              </Card>
             )}
             <ItemList state={state} dispatch={dispatch} />
             <SpeakerLibraryPanel models={models} dispatch={dispatch} />
           </aside>
 
-          <section className="card room-card" aria-labelledby="room-heading">
-            <div className="room-head">
-              <h2 id="room-heading">
+          <Card
+            panel="room"
+            className="room-card"
+            headClassName="room-head"
+            title={
+              <>
                 <Ruler size={18} aria-hidden="true" /> Stadium
-              </h2>
+              </>
+            }
+            aside={
               <div className="room-settings">
                 <RoomSizeInputs room={room} dispatch={dispatch} />
                 <div className="temperature">
@@ -157,7 +162,8 @@ function App() {
                   />
                 </div>
               </div>
-            </div>
+            }
+          >
             <button type="button" className="stage-summary" onClick={() => dispatch({ type: 'select', id: STAGE_ID })}>
               Stage: {stageSize.widthM.toFixed(2)} × {stageSize.depthM.toFixed(2)} m, centre ({stageCentre.x.toFixed(2)}, {stageCentre.y.toFixed(2)}{' '}
               m). Change…
@@ -186,7 +192,7 @@ function App() {
               />
             )}
             <RoomKey />
-          </section>
+          </Card>
 
           <div className="right">
             <ResultsPanel state={state} />

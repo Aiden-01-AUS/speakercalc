@@ -3,6 +3,7 @@ import { Timer, TriangleAlert } from 'lucide-react'
 import { ECHO_LIMIT_MS, type BestDelays } from '../model/bestDelay'
 import { offsetProblem, type PlanState } from '../model/room'
 import type { PlanAction } from '../model/roomReducer'
+import { Card } from './Card'
 import { at, m, ms, term } from './format'
 import { NumberField } from './NumberField'
 
@@ -17,10 +18,7 @@ export function DelaySettingsPanel({ state, best, dispatch }: Props) {
   const where = state.audienceArea ? 'the audience area' : 'the stadium'
 
   return (
-    <section className="card delay-settings" aria-labelledby="delay-settings-heading">
-      <h2 id="delay-settings-heading">
-        <Timer size={18} aria-hidden="true" /> Delay settings
-      </h2>
+    <Card panel="delay-settings" className="delay-settings" title={<><Timer size={18} aria-hidden="true" /> Delay settings</>}>
       <NumberField
         label="Precedence offset (ms)"
         value={state.offsetMs}
@@ -73,6 +71,6 @@ export function DelaySettingsPanel({ state, best, dispatch }: Props) {
           )}
         </div>
       ))}
-    </section>
+    </Card>
   )
 }
