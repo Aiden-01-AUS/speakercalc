@@ -1,11 +1,12 @@
 import type { Point } from '../acoustics/geometry'
 import { mapStepM, totalLevelAt } from './levelMap'
-import type { AudienceArea, PlanState } from './room'
+import { isSeat, type AudienceArea, type PlanState } from './room'
 
 /**
  * Coverage score: how even the level is across the audience area. Samples
  * the combined level on a grid over the area (at seated ear height) and
- * finds the quietest and loudest spots.
+ * finds the quietest and loudest spots. Spots on or near the stage are not
+ * seats and are left out.
  */
 
 /** A spread at or below this is even, in dB: the usual "within about 6 dB front to back". */
@@ -29,6 +30,7 @@ export interface Coverage {
   verdict: CoverageVerdict
   /** Grid spacing used for the samples, in metres. */
   stepM: number
+  /** How many seats (grid spots off the stage) were checked. */
   samples: number
 }
 
@@ -55,10 +57,16 @@ export function areaSpots(area: AudienceArea): { stepM: number; spots: Point[] }
   return { stepM, spots }
 }
 
-/** Coverage over the audience area, or null if there is no area or nothing is playing. */
+/** Seats in an area: its grid spots, less those on or near the stage. */
+export function seatsIn(state: PlanState, area: AudienceArea): { stepM: number; seats: Point[] } {
+  const { stepM, spots } = areaSpots(area)
+  return { stepM, seats: spots.filter((p) => isSeat(state.stage, p)) }
+}
+
+/** Coverage over the audience area, or null if there is no area, no seats, or nothing is playing. */
 export function coverageOf(state: PlanState, area: AudienceArea | null = state.audienceArea): Coverage | null {
   if (!area) return null
-  const { stepM, spots } = areaSpots(area)
+  const { stepM, seats: spots } = seatsIn(state, area)
   let quietest: Spot | null = null
   let loudest: Spot | null = null
   for (const point of spots) {

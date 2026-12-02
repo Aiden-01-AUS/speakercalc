@@ -54,8 +54,14 @@ check it with a calculator.
 - Put the unit in variable and field names, e.g. `distanceM`, `delayMs`,
   `powerW`, `sensitivityDb`, `temperatureC`.
 - Origin (0, 0) is the bottom-left corner of the room seen from above.
-  x runs across the width, y runs along the length. The stage is at the
-  bottom (y = 0) and the audience extends up towards y = length.
+  x runs across the width, y runs along the length.
+- **Stage (agreed):** a rectangle in the room, 8 m × 6 m in the middle by
+  default, with the audience all round it. The user can move and resize it.
+  Spots on the stage or within 3 m of its edge are not seats: the coverage
+  score and best delay leave them out. New mains appear at the middle of a
+  stage edge (front, back, left, right), delays halfway between the stage
+  and the back wall. Plans saved before this (plan file version 1) keep a
+  stage along the front wall, full width and 3 m deep.
 - Height (z) is metres above the floor.
 - Calculate at full precision and round only for display. Show metres to
   2 decimal places, dB and ms to 1 decimal place and watts as whole numbers.
@@ -85,7 +91,7 @@ here, propose it and wait for approval first (see "How we work").
   sound arrives first). There is one offset for the whole room. Limits:
   air temperature −20 to 50 °C, offset 0 to 50 ms.
 - **Best delay (agreed):** one setting per delay speaker. It covers the
-  grid spots (audience area, or the whole room if none; 1.2 m ear height)
+  seats (audience area, or the whole room if none; 1.2 m ear height)
   where it is the loudest single speaker. Best delay = the delay formula at
   the covered spot with the largest arrival gap (largest gap + offset). At
   each covered spot it arrives (setting − gap) ms after the main; warn if
@@ -107,10 +113,9 @@ here, propose it and wait for approval first (see "How we work").
   of 3 dB in one-hue blue, counting down from the level 90% of the room is
   quieter than; louder spots share the top band.
 - **Coverage score:** the combined level at the centre of each grid square
-  in the audience area (same grid rule as the map, at 1.2 m ear height).
-  Spread = loudest − quietest. Even ≤ 6 dB, Fair ≤ 10 dB, Uneven above.
-  The audience area defaults to the whole room except the 3 m nearest the
-  stage.
+  in the audience area that is a seat (same grid rule as the map, at 1.2 m
+  ear height). Spread = loudest − quietest. Even ≤ 6 dB, Fair ≤ 10 dB,
+  Uneven above. The audience area defaults to the whole room.
 
 ## Assumptions and what is out of scope
 

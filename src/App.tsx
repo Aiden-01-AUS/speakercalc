@@ -45,15 +45,15 @@ function App() {
   // Only recomputed when speakers, models or the room change, not on every render.
   const { speakers, models, room } = state
   const map = useMemo(() => (showMap ? levelMap({ ...initialPlanState, speakers, models, room }) : null), [showMap, speakers, models, room])
-  const { audienceArea } = state
+  const { audienceArea, stage } = state
   const coverage = useMemo(
-    () => coverageOf({ ...initialPlanState, speakers, models, room, audienceArea }),
-    [speakers, models, room, audienceArea],
+    () => coverageOf({ ...initialPlanState, speakers, models, room, stage, audienceArea }),
+    [speakers, models, room, stage, audienceArea],
   )
   const { temperatureC, offsetMs } = state
   const best = useMemo(
-    () => bestDelays({ ...initialPlanState, speakers, models, room, audienceArea, temperatureC, offsetMs }),
-    [speakers, models, room, audienceArea, temperatureC, offsetMs],
+    () => bestDelays({ ...initialPlanState, speakers, models, room, stage, audienceArea, temperatureC, offsetMs }),
+    [speakers, models, room, stage, audienceArea, temperatureC, offsetMs],
   )
   const pointerLevel = showMap && pointer ? totalLevelAt(state, pointer) : null
   const selectedSpeaker = state.speakers.find((s) => s.id === state.selectedId) ?? null

@@ -1,13 +1,14 @@
 import { arrivalGapMs, delayTime, speedOfSound, splAtDistanceDb } from '../acoustics/acoustics'
 import { distance3d, type Point } from '../acoustics/geometry'
-import { areaSpots } from './coverage'
+import { seatsIn } from './coverage'
 import { DEFAULT_EAR_HEIGHT_M, type AudienceArea, type PlacedSpeaker, type PlanState } from './room'
 
 /**
  * The best single delay setting for each delay speaker.
  *
  * A delay speaker covers the seats (grid spots in the audience area, or the
- * whole room if none is marked) where it is the loudest single speaker. At
+ * whole room if none is marked, less those on or near the stage) where it
+ * is the loudest single speaker. At
  * each, its sound arrives earlier than the nearest main's by the arrival gap.
  * The best delay is the largest gap plus the offset (the existing delay
  * formula at the seat that needs the most delay), so it is never heard
@@ -52,7 +53,7 @@ export interface BestDelays {
 
 export function bestDelays(state: PlanState): BestDelays {
   const area = state.audienceArea ?? { x1: 0, y1: 0, x2: state.room.widthM, y2: state.room.lengthM }
-  const { stepM, spots } = areaSpots(area)
+  const { stepM, seats: spots } = seatsIn(state, area)
   const delaySpeakers = state.speakers.filter((s) => s.role === 'delay')
   const mains = state.speakers.filter((s) => s.role === 'main')
   const result = { delays: [] as BestDelay[], area, stepM, problem: null as string | null }

@@ -4,10 +4,11 @@ import { arrivalGapMs, delayTime } from '../acoustics/acoustics'
 import { distance3d, type Point } from '../acoustics/geometry'
 import { bestDelays, ECHO_LIMIT_MS } from './bestDelay'
 import { areaSpots } from './coverage'
-import { DEFAULT_EAR_HEIGHT_M, initialPlanState, type PlacedSpeaker, type PlanState, type SpeakerRole } from './room'
+import { defaultStage, DEFAULT_EAR_HEIGHT_M, initialPlanState, type PlacedSpeaker, type PlanState, type SpeakerRole } from './room'
 
-/** These tests are laid out for a 20 m × 40 m room, whatever the app's default size is. */
-const testPlan: PlanState = { ...initialPlanState, room: { widthM: 20, lengthM: 40 } }
+/** These tests are laid out for a 20 m × 40 m room with the stage in the middle, whatever the app's default size is. */
+const testRoom = { widthM: 20, lengthM: 40 }
+const testPlan: PlanState = { ...initialPlanState, room: testRoom, stage: defaultStage(testRoom) }
 
 interface HandCase {
   id: string

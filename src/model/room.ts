@@ -1,6 +1,6 @@
 import example from '../../data/speakers.example.json'
 import { DEFAULT_OFFSET_MS, DEFAULT_TEMPERATURE_C } from '../acoustics/acoustics'
-import type { Point, RoomSize } from '../acoustics/geometry'
+import { clampToRoom, type Point, type RoomSize } from '../acoustics/geometry'
 import { parseSpeakerLibrary, type SpeakerModel } from './speakerLibrary'
 
 /** Room width when the app opens, in metres. */
@@ -15,7 +15,7 @@ export const MIN_ROOM_M = 5
 /** Largest room width or length allowed, in metres. */
 export const MAX_ROOM_M = 200
 
-/** Main speakers sit beside the stage; delay speakers further down the room. */
+/** Main speakers sit at the stage; delay speakers out in the audience. */
 export type SpeakerRole = 'main' | 'delay'
 
 /**
@@ -46,7 +46,7 @@ export const MAX_HEIGHT_M = 20
 export interface PlacedSpeaker {
   id: string
   name: string
-  /** Position in metres from the bottom-left corner. The stage is at y = 0. */
+  /** Position in metres from the bottom-left corner. */
   position: Point
   /** Height above the floor, in metres. */
   heightM: number
@@ -61,7 +61,7 @@ export interface PlacedSpeaker {
 export interface Listener {
   id: string
   name: string
-  /** Position in metres from the bottom-left corner. The stage is at y = 0. */
+  /** Position in metres from the bottom-left corner. */
   position: Point
   /** Ear height above the floor, in metres. */
   heightM: number
@@ -75,23 +75,70 @@ export const MAX_TEMPERATURE_C = 50
 export const MIN_OFFSET_MS = 0
 export const MAX_OFFSET_MS = 50
 
-/** A rectangle on the floor plan where the audience is, in metres. x1 ≤ x2 and y1 ≤ y2. */
-export interface AudienceArea {
+/** A rectangle on the floor plan, in metres. x1 ≤ x2 and y1 ≤ y2. */
+export interface Rect {
   x1: number
   y1: number
   x2: number
   y2: number
 }
 
-/** How far the default audience area starts from the stage, in metres. */
-export const AUDIENCE_SETBACK_M = 3
+/** Where the audience is, for the coverage score and best delays. */
+export type AudienceArea = Rect
 
-/** Smallest audience area side, in metres. */
-export const MIN_AUDIENCE_SIDE_M = 0.5
+/** Smallest side of the stage or the audience area, in metres. */
+export const MIN_AREA_SIDE_M = 0.5
 
-/** The audience area when first switched on: the whole room except the 3 m nearest the stage. */
+/** Size of a new stage, in metres: across (x) and along (y). */
+export const DEFAULT_STAGE_WIDTH_M = 8
+export const DEFAULT_STAGE_DEPTH_M = 6
+
+/** Spots on the stage, or this close to its edge, are not seats, in metres. */
+export const STAGE_CLEARANCE_M = 3
+
+/** A new stage: 8 m × 6 m in the middle of the room (smaller if the room is). */
+export function defaultStage(room: RoomSize): Rect {
+  const widthM = Math.min(DEFAULT_STAGE_WIDTH_M, room.widthM)
+  const depthM = Math.min(DEFAULT_STAGE_DEPTH_M, room.lengthM)
+  const x1 = (room.widthM - widthM) / 2
+  const y1 = (room.lengthM - depthM) / 2
+  return { x1, y1, x2: x1 + widthM, y2: y1 + depthM }
+}
+
+/**
+ * The stage for plans saved before the stage could move: along the front
+ * wall (y = 0), the full width and 3 m deep, where those plans had it.
+ */
+export function frontWallStage(room: RoomSize): Rect {
+  return { x1: 0, y1: 0, x2: room.widthM, y2: Math.min(STAGE_CLEARANCE_M, room.lengthM) }
+}
+
+/** The audience area when first switched on: the whole room. Seats near the stage are left out anyway. */
 export function defaultAudienceArea(room: RoomSize): AudienceArea {
-  return { x1: 0, y1: Math.min(AUDIENCE_SETBACK_M, room.lengthM / 2), x2: room.widthM, y2: room.lengthM }
+  return { x1: 0, y1: 0, x2: room.widthM, y2: room.lengthM }
+}
+
+/**
+ * A rectangle put the right way round (x1 ≤ x2, y1 ≤ y2) and kept inside
+ * the room. Null if it ends up thinner than MIN_AREA_SIDE_M.
+ */
+export function fitRect(rect: Rect, room: RoomSize): Rect | null {
+  const a = clampToRoom({ x: Math.min(rect.x1, rect.x2), y: Math.min(rect.y1, rect.y2) }, room)
+  const b = clampToRoom({ x: Math.max(rect.x1, rect.x2), y: Math.max(rect.y1, rect.y2) }, room)
+  if (b.x - a.x < MIN_AREA_SIDE_M || b.y - a.y < MIN_AREA_SIDE_M) return null
+  return { x1: a.x, y1: a.y, x2: b.x, y2: b.y }
+}
+
+/** Distance across the floor from a point to the nearest part of a rectangle, in metres. 0 if inside. */
+export function distanceToRect(rect: Rect, point: Point): number {
+  const dx = Math.max(rect.x1 - point.x, 0, point.x - rect.x2)
+  const dy = Math.max(rect.y1 - point.y, 0, point.y - rect.y2)
+  return Math.hypot(dx, dy)
+}
+
+/** Whether a spot counts as a seat: not on the stage and more than STAGE_CLEARANCE_M from it. */
+export function isSeat(stage: Rect, point: Point): boolean {
+  return distanceToRect(stage, point) > STAGE_CLEARANCE_M
 }
 
 export interface PlanState {
@@ -108,6 +155,8 @@ export interface PlanState {
   temperatureC: number
   /** Precedence offset added to every delay speaker, in ms. */
   offsetMs: number
+  /** The stage, on the floor plan. */
+  stage: Rect
   /** Where the audience is, for the coverage score. Null until the user sets one. */
   audienceArea: AudienceArea | null
   /** Used to give each new speaker or listener a unique id. */
@@ -126,6 +175,7 @@ export const initialPlanState: PlanState = {
   activeListenerId: null,
   temperatureC: DEFAULT_TEMPERATURE_C,
   offsetMs: DEFAULT_OFFSET_MS,
+  stage: defaultStage({ widthM: DEFAULT_ROOM_WIDTH_M, lengthM: DEFAULT_ROOM_LENGTH_M }),
   audienceArea: null,
   nextId: 1,
 }

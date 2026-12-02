@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import handCalculations from '../acoustics/hand-calculations.json'
-import { initialPlanState, type PlanState } from './room'
+import { defaultStage, initialPlanState, type PlanState } from './room'
 import { BAND_COUNT, bandIndex, bandTopDb, levelMap, mapStepM, MAX_MAP_CELLS, totalLevelAt } from './levelMap'
 
-/** These tests are laid out for a 20 m × 40 m room, whatever the app's default size is. */
-const testPlan: PlanState = { ...initialPlanState, room: { widthM: 20, lengthM: 40 } }
+/** These tests are laid out for a 20 m × 40 m room with the stage in the middle, whatever the app's default size is. */
+const testRoom = { widthM: 20, lengthM: 40 }
+const testPlan: PlanState = { ...initialPlanState, room: testRoom, stage: defaultStage(testRoom) }
 
 const ex1 = (handCalculations.cases as unknown as { id: string; inputs: Record<string, number>; expected: Record<string, number> }[]).find(
   (c) => c.id === 'exercise-1',

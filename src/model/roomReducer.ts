@@ -1,8 +1,10 @@
 import { clampToRoom, type Point } from '../acoustics/geometry'
 import {
-  MIN_AUDIENCE_SIDE_M,
-  type AudienceArea,
+  defaultStage,
   DEFAULT_EAR_HEIGHT_M,
+  fitRect,
+  type AudienceArea,
+  type Rect,
   DEFAULT_SPEAKER_HEIGHT_M,
   heightProblem,
   MAX_POWER_W,
@@ -39,12 +41,13 @@ export type PlanAction =
   | { type: 'setHeight'; id: string; heightM: number }
   | { type: 'loadPlan'; state: PlanState }
   | { type: 'setAudienceArea'; area: AudienceArea | null }
+  | { type: 'setStage'; stage: Rect }
 
-/** How many main speakers "Add speaker" makes before it switches to delays. */
-const MAINS_BEFORE_DELAYS = 2
+/** How many main speakers "Add speaker" makes before it switches to delays: one per stage edge. */
+const MAINS_BEFORE_DELAYS = 4
 
-/** Distance of new main speakers from the stage wall, in metres. */
-const MAIN_SETBACK_M = 1
+/** Gap between delay speakers or listeners added one after another, in metres, so they don't overlap. */
+const STEP_APART_M = 2
 
 const ROLE_LABEL: Record<SpeakerRole, string> = { main: 'Main', delay: 'Delay' }
 const AUTO_NAME = /^(Main|Delay) \d+$/
@@ -59,15 +62,21 @@ function nextName(speakers: readonly PlacedSpeaker[], role: SpeakerRole): string
 
 /** Where a new speaker appears, in metres, before the user drags it. */
 function startPosition(state: PlanState, role: SpeakerRole, mainsSoFar: number): Point {
-  const { widthM, lengthM } = state.room
+  const { x1, y1, x2, y2 } = state.stage
+  const middleX = (x1 + x2) / 2
   if (role === 'main') {
-    // First main on the left of the stage, second on the right, any more in the centre.
-    const xByOrder = [widthM / 4, (widthM * 3) / 4]
-    return { x: xByOrder[mainsSoFar] ?? widthM / 2, y: MAIN_SETBACK_M }
+    // At the middle of a stage edge: front (nearest y = 0), back, left, right. Any more go mid-stage.
+    const byOrder = [
+      { x: middleX, y: y1 },
+      { x: middleX, y: y2 },
+      { x: x1, y: (y1 + y2) / 2 },
+      { x: x2, y: (y1 + y2) / 2 },
+    ]
+    return byOrder[mainsSoFar] ?? { x: middleX, y: (y1 + y2) / 2 }
   }
-  // Delays start halfway down the room, stepped 2 m apart so they don't overlap.
+  // Delays start halfway between the back of the stage and the back wall, stepped apart.
   const delaysSoFar = state.speakers.length - mainsSoFar
-  return clampToRoom({ x: widthM / 2, y: lengthM / 2 + delaysSoFar * 2 }, state.room)
+  return clampToRoom({ x: middleX, y: (y2 + state.room.lengthM) / 2 + delaysSoFar * STEP_APART_M }, state.room)
 }
 
 /**
@@ -89,17 +98,6 @@ function nextListenerName(listeners: readonly Listener[]): string {
     const name = `Listener ${n < 26 ? String.fromCharCode(65 + n) : n + 1}`
     if (!used.has(name)) return name
   }
-}
-
-/**
- * An audience area put the right way round (x1 ≤ x2, y1 ≤ y2) and kept
- * inside the room. Null if it ends up thinner than MIN_AUDIENCE_SIDE_M.
- */
-function fitArea(area: AudienceArea, room: PlanState['room']): AudienceArea | null {
-  const a = clampToRoom({ x: Math.min(area.x1, area.x2), y: Math.min(area.y1, area.y2) }, room)
-  const b = clampToRoom({ x: Math.max(area.x1, area.x2), y: Math.max(area.y1, area.y2) }, room)
-  if (b.x - a.x < MIN_AUDIENCE_SIDE_M || b.y - a.y < MIN_AUDIENCE_SIDE_M) return null
-  return { x1: a.x, y1: a.y, x2: b.x, y2: b.y }
 }
 
 function updateSpeaker(state: PlanState, id: string, change: (s: PlacedSpeaker) => PlacedSpeaker): PlanState {
@@ -171,9 +169,12 @@ export function planReducer(state: PlanState, action: PlanAction): PlanState {
     }
 
     case 'addListener': {
-      const { widthM, lengthM } = state.room
-      // Three quarters of the way down the room, stepped 2 m across so they don't overlap.
-      const position = clampToRoom({ x: widthM / 2 + state.listeners.length * 2, y: lengthM * 0.75 }, state.room)
+      // Three quarters of the way from the back of the stage to the back wall, stepped across.
+      const { x1, x2, y2 } = state.stage
+      const position = clampToRoom(
+        { x: (x1 + x2) / 2 + state.listeners.length * STEP_APART_M, y: y2 + 0.75 * (state.room.lengthM - y2) },
+        state.room,
+      )
       const listener: Listener = {
         id: `listener-${state.nextId}`,
         name: nextListenerName(state.listeners),
@@ -194,8 +195,13 @@ export function planReducer(state: PlanState, action: PlanAction): PlanState {
 
     case 'setAudienceArea': {
       if (action.area === null) return { ...state, audienceArea: null }
-      const area = fitArea(action.area, state.room)
+      const area = fitRect(action.area, state.room)
       return area ? { ...state, audienceArea: area } : state
+    }
+
+    case 'setStage': {
+      const stage = fitRect(action.stage, state.room)
+      return stage ? { ...state, stage } : state
     }
 
     case 'setHeight':
@@ -227,8 +233,10 @@ export function planReducer(state: PlanState, action: PlanAction): PlanState {
       // A smaller room pulls anything that is now outside back to the nearest wall.
       const speakers = state.speakers.map((s) => ({ ...s, position: clampToRoom(s.position, room) }))
       const listeners = state.listeners.map((l) => ({ ...l, position: clampToRoom(l.position, room) }))
-      const audienceArea = state.audienceArea && (fitArea(state.audienceArea, room) ?? null)
-      return { ...state, room, speakers, listeners, audienceArea }
+      const audienceArea = state.audienceArea && fitRect(state.audienceArea, room)
+      // A stage squeezed to a sliver by the new walls starts again in the middle.
+      const stage = fitRect(state.stage, room) ?? defaultStage(room)
+      return { ...state, room, speakers, listeners, audienceArea, stage }
     }
   }
 }

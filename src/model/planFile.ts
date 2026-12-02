@@ -2,6 +2,9 @@ import { clampToRoom, type Point } from '../acoustics/geometry'
 import {
   DEFAULT_EAR_HEIGHT_M,
   DEFAULT_SPEAKER_HEIGHT_M,
+  defaultStage,
+  fitRect,
+  frontWallStage,
   heightProblem,
   initialPlanState,
   MAX_POWER_W,
@@ -11,6 +14,7 @@ import {
   type Listener,
   type PlacedSpeaker,
   type PlanState,
+  type Rect,
 } from './room'
 import { parseSpeakerLibrary } from './speakerLibrary'
 
@@ -21,7 +25,8 @@ import { parseSpeakerLibrary } from './speakerLibrary'
  */
 
 export const PLAN_FILE_APP = 'speaker-planner'
-export const PLAN_FILE_VERSION = 1
+/** 2: the stage is a rectangle in the room. Version 1 plans had it along the front wall. */
+export const PLAN_FILE_VERSION = 2
 
 export interface PlanLoad {
   /** The loaded plan, or null if the file could not be used at all. */
@@ -34,9 +39,9 @@ export interface PlanLoad {
 
 /** The plan as JSON text. Selection is not saved: it is not part of the plan. */
 export function serializePlan(state: PlanState): string {
-  const { room, models, speakers, listeners, temperatureC, offsetMs, audienceArea } = state
+  const { room, models, speakers, listeners, temperatureC, offsetMs, stage, audienceArea } = state
   return JSON.stringify(
-    { app: PLAN_FILE_APP, version: PLAN_FILE_VERSION, room, models, speakers, listeners, temperatureC, offsetMs, audienceArea },
+    { app: PLAN_FILE_APP, version: PLAN_FILE_VERSION, room, models, speakers, listeners, temperatureC, offsetMs, stage, audienceArea },
     null,
     2,
   )
@@ -131,6 +136,7 @@ export function parsePlan(text: string): PlanLoad {
   }
 
   const audienceArea = readArea(data.audienceArea, room, notes)
+  const stage = readStage(data.version, data.stage, room, notes)
 
   // New ids carry on after the highest number already used.
   const highest = [...usedIds].map((id) => Number(id.split('-').at(-1))).filter(Number.isFinite)
@@ -146,6 +152,7 @@ export function parsePlan(text: string): PlanLoad {
       activeListenerId: listeners[0]?.id ?? null,
       temperatureC,
       offsetMs,
+      stage,
       audienceArea,
       nextId,
     },
@@ -177,15 +184,28 @@ function heightOf(value: unknown, fallback: number, label: string, notes: string
   return fallback
 }
 
+/** A rectangle from the file, fitted inside the room. Null if it is missing, broken or a sliver. */
+function readRect(value: unknown, room: PlanState['room']): Rect | null {
+  if (!isObject(value) || ![value.x1, value.y1, value.x2, value.y2].every(isFiniteNumber)) return null
+  return fitRect(value as unknown as Rect, room)
+}
+
 function readArea(value: unknown, room: PlanState['room'], notes: string[]): PlanState['audienceArea'] {
   if (value === undefined || value === null) return null
-  if (!isObject(value) || ![value.x1, value.y1, value.x2, value.y2].every(isFiniteNumber)) {
-    notes.push('The audience area was not valid, so it was left out.')
-    return null
+  const area = readRect(value, room)
+  if (!area) notes.push('The audience area was not valid, so it was left out.')
+  return area
+}
+
+function readStage(version: number, value: unknown, room: PlanState['room'], notes: string[]): Rect {
+  if (version < 2) {
+    notes.push('This plan was made with the stage along the front wall, so it keeps a stage there: full width, 3 m deep.')
+    return frontWallStage(room)
   }
-  const a = clampToRoom({ x: value.x1 as number, y: value.y1 as number }, room)
-  const b = clampToRoom({ x: value.x2 as number, y: value.y2 as number }, room)
-  return { x1: Math.min(a.x, b.x), y1: Math.min(a.y, b.y), x2: Math.max(a.x, b.x), y2: Math.max(a.y, b.y) }
+  const stage = readRect(value, room)
+  if (stage) return stage
+  notes.push('The stage was missing or not valid, so it is back in the middle of the room.')
+  return defaultStage(room)
 }
 
 function listOf(value: unknown): unknown[] {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { initialPlanState, type PlanState } from './room'
+import { defaultStage, frontWallStage, initialPlanState, type PlanState } from './room'
 import { planReducer, type PlanAction } from './roomReducer'
 import { parsePlan, serializePlan } from './planFile'
 
@@ -70,6 +70,27 @@ describe('saving and loading a plan', () => {
     const { state, notes } = parsePlan(JSON.stringify({ ...saved(), temperatureC: 500, offsetMs: 'x' }))
     expect([state!.temperatureC, state!.offsetMs]).toEqual([20, 15])
     expect(notes).toHaveLength(2)
+  })
+
+  it('keeps the stage where it was saved', () => {
+    const moved = planReducer(plan, { type: 'setStage', stage: { x1: 2, y1: 30, x2: 22, y2: 36 } })
+    expect(parsePlan(serializePlan(moved)).state!.stage).toEqual({ x1: 2, y1: 30, x2: 22, y2: 36 })
+  })
+
+  it('gives plans saved before the stage could move (version 1) a stage along the front wall, with a note', () => {
+    const { state, notes } = parsePlan(JSON.stringify({ ...saved(), version: 1, stage: undefined }))
+    expect(state!.stage).toEqual(frontWallStage(plan.room))
+    expect(notes.join(' ')).toMatch(/front wall/)
+    // Nothing else moves.
+    expect(state!.speakers.map((sp) => sp.position)).toEqual(plan.speakers.map((sp) => sp.position))
+  })
+
+  it('puts a missing or broken stage back in the middle, with a note', () => {
+    for (const stage of [undefined, 'big', { x1: 1, y1: 1, x2: 1.1, y2: 5 }]) {
+      const { state, notes } = parsePlan(JSON.stringify({ ...saved(), stage }))
+      expect(state!.stage).toEqual(defaultStage(plan.room))
+      expect(notes.join(' ')).toMatch(/stage/)
+    }
   })
 
   it('never throws, whatever it is given', () => {

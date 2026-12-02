@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_ROOM_LENGTH_M, DEFAULT_ROOM_WIDTH_M, initialPlanState, roomSizeProblem, type PlanState } from './room'
+import { DEFAULT_STAGE_DEPTH_M, DEFAULT_STAGE_WIDTH_M, defaultStage, DEFAULT_ROOM_LENGTH_M, DEFAULT_ROOM_WIDTH_M, initialPlanState, roomSizeProblem, type PlanState } from './room'
 import { planReducer, type PlanAction } from './roomReducer'
 
-/** These tests are laid out for a 20 m × 40 m room, whatever the app's default size is. */
-const testPlan: PlanState = { ...initialPlanState, room: { widthM: 20, lengthM: 40 } }
+/** These tests are laid out for a 20 m × 40 m room with the stage in the middle, whatever the app's default size is. */
+const testRoom = { widthM: 20, lengthM: 40 }
+const testPlan: PlanState = { ...initialPlanState, room: testRoom, stage: defaultStage(testRoom) }
 
 function run(...actions: PlanAction[]): PlanState {
   return actions.reduce(planReducer, testPlan)
@@ -17,16 +18,40 @@ describe('room plan', () => {
     expect(initialPlanState.speakers).toEqual([])
   })
 
-  it('makes two mains by the stage, then delays', () => {
-    const state = run(add, add, add)
+  it('puts four mains at the middle of the stage edges (front, back, left, right), then delays', () => {
+    const state = run(add, add, add, add, add)
     expect(state.speakers.map((s) => [s.name, s.role])).toEqual([
       ['Main 1', 'main'],
       ['Main 2', 'main'],
+      ['Main 3', 'main'],
+      ['Main 4', 'main'],
       ['Delay 1', 'delay'],
     ])
-    expect(state.speakers[0].position).toEqual({ x: 5, y: 1 })
-    expect(state.speakers[1].position).toEqual({ x: 15, y: 1 })
-    expect(state.speakers[2].position).toEqual({ x: 10, y: 20 })
+    const { x1, y1, x2, y2 } = testPlan.stage
+    const middle = { x: (x1 + x2) / 2, y: (y1 + y2) / 2 }
+    expect(state.speakers.slice(0, 4).map((s) => s.position)).toEqual([
+      { x: middle.x, y: y1 },
+      { x: middle.x, y: y2 },
+      { x: x1, y: middle.y },
+      { x: x2, y: middle.y },
+    ])
+    // The delay starts halfway between the back of the stage and the back wall.
+    expect(state.speakers[4].position).toEqual({ x: middle.x, y: (y2 + testPlan.room.lengthM) / 2 })
+  })
+
+  it('starts with an 8 m × 6 m stage in the middle of the room', () => {
+    const { x1, y1, x2, y2 } = testPlan.stage
+    expect([x2 - x1, y2 - y1]).toEqual([DEFAULT_STAGE_WIDTH_M, DEFAULT_STAGE_DEPTH_M])
+    expect([(x1 + x2) / 2, (y1 + y2) / 2]).toEqual([testPlan.room.widthM / 2, testPlan.room.lengthM / 2])
+    // A room smaller than the stage gets a stage as big as the room.
+    expect(defaultStage({ widthM: 5, lengthM: 5 })).toEqual({ x1: 0, y1: 0, x2: 5, y2: 5 })
+  })
+
+  it('moves the stage, keeps it in the room, and refuses a sliver', () => {
+    const set = (x1: number, y1: number, x2: number, y2: number) => planReducer(testPlan, { type: 'setStage', stage: { x1, y1, x2, y2 } }).stage
+    expect(set(14, 6, 6, 0)).toEqual({ x1: 6, y1: 0, x2: 14, y2: 6 })
+    expect(set(-3, 30, 8, 99)).toEqual({ x1: 0, y1: 30, x2: 8, y2: 40 })
+    expect(set(5, 5, 5.2, 10)).toEqual(testPlan.stage)
   })
 
   it('selects a speaker as soon as it is added', () => {
@@ -77,11 +102,23 @@ describe('room plan', () => {
   })
 
   it('pulls speakers back inside when the room shrinks', () => {
-    let state = run(add, add, add)
+    let state = run(add, add, add, add, add)
     state = planReducer(state, { type: 'resizeRoom', widthM: 12, lengthM: 15 })
     expect(state.room).toEqual({ widthM: 12, lengthM: 15 })
-    expect(state.speakers[1].position).toEqual({ x: 12, y: 1 })
-    expect(state.speakers[2].position).toEqual({ x: 10, y: 15 })
+    for (const s of state.speakers) {
+      expect(s.position.x).toBeLessThanOrEqual(12)
+      expect(s.position.y).toBeLessThanOrEqual(15)
+    }
+    // The delay was beyond both new walls, so it stops in the corner.
+    expect(state.speakers[4].position).toEqual({ x: 10, y: 15 })
+  })
+
+  it('squeezes the stage with the room, or starts it again in the middle if nothing is left', () => {
+    // The stage (x 6–14, y 17–23) is cut by the new back wall at 20 m.
+    expect(planReducer(testPlan, { type: 'resizeRoom', widthM: 20, lengthM: 20 }).stage).toEqual({ x1: 6, y1: 17, x2: 14, y2: 20 })
+    // At 10 m long the whole stage is outside, so it goes back to the middle.
+    const small = { widthM: 20, lengthM: 10 }
+    expect(planReducer(testPlan, { type: 'resizeRoom', ...small }).stage).toEqual(defaultStage(small))
   })
 
   it('refuses a room size outside 5 to 200 m', () => {
@@ -96,8 +133,10 @@ describe('room plan', () => {
 
 describe('speaker models and power', () => {
   it('gives mains the loudest model and delays the smallest, at 1/10 of rated power', () => {
-    const state = run(add, add, add)
+    const state = run(add, add, add, add, add)
     expect(state.speakers.map((s) => [s.modelId, s.powerW])).toEqual([
+      ['example-15-two-way', 50],
+      ['example-15-two-way', 50],
       ['example-15-two-way', 50],
       ['example-15-two-way', 50],
       ['example-column-fill', 6],
@@ -138,11 +177,13 @@ describe('speaker models and power', () => {
 describe('listeners and delay settings', () => {
   const addListener: PlanAction = { type: 'addListener' }
 
-  it('adds listeners named A, B, ... three quarters down the room, and shows the newest', () => {
+  it('adds listeners named A, B, ... between the stage and the back wall, and shows the newest', () => {
     const state = run(addListener, addListener)
+    const { x1, x2, y2 } = testPlan.stage
+    const y = y2 + 0.75 * (testPlan.room.lengthM - y2)
     expect(state.listeners.map((l) => [l.name, l.position])).toEqual([
-      ['Listener A', { x: 10, y: 30 }],
-      ['Listener B', { x: 12, y: 30 }],
+      ['Listener A', { x: (x1 + x2) / 2, y }],
+      ['Listener B', { x: (x1 + x2) / 2 + 2, y }],
     ])
     expect(state.activeListenerId).toBe(state.listeners[1].id)
   })
