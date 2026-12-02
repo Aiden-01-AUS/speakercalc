@@ -61,7 +61,7 @@ export function RoomView({ state, dispatch }: Props) {
     const at = pointerToRoom(e)
     if (!at) return
     const { id, grabOffset } = drag.current
-    dispatch({ type: 'moveSpeaker', id, position: { x: at.x + grabOffset.x, y: at.y + grabOffset.y } })
+    dispatch({ type: 'moveItem', id, position: { x: at.x + grabOffset.x, y: at.y + grabOffset.y } })
   }
 
   function endDrag() {
@@ -80,10 +80,10 @@ export function RoomView({ state, dispatch }: Props) {
     if (move) {
       e.preventDefault()
       const { x, y } = speaker.position
-      dispatch({ type: 'moveSpeaker', id: speaker.id, position: { x: x + move.x, y: y + move.y } })
+      dispatch({ type: 'moveItem', id: speaker.id, position: { x: x + move.x, y: y + move.y } })
     } else if (e.key === 'Delete' || e.key === 'Backspace') {
       e.preventDefault()
-      dispatch({ type: 'removeSpeaker', id: speaker.id })
+      dispatch({ type: 'removeItem', id: speaker.id })
     }
   }
 
@@ -171,6 +171,9 @@ export function RoomView({ state, dispatch }: Props) {
             )}
             <text className="label name" x={cx} y={cy - marker * 1.3} fontSize={font} textAnchor="middle">
               {s.name}
+            </text>
+            <text className="label faint" x={cx} y={cy + marker * 1.6} fontSize={font * 0.75} textAnchor="middle">
+              {state.models.find((m) => m.id === s.modelId)?.model ?? '?'}, {Math.round(s.powerW)} W
             </text>
           </g>
         )

@@ -1,9 +1,11 @@
-import { useId, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 
 interface Props {
   label: string
-  /** Current value, shown to 2 decimal places when not being edited. */
+  /** Current value, shown to `decimals` places when not being edited. */
   value: number
+  /** Decimal places to show: 2 for metres (the default), 0 for watts, 1 for dB, ms and °C. */
+  decimals?: number
   /** Called with the typed number when the user presses Enter or leaves the box. */
   onCommit: (value: number) => void
   step?: number
@@ -14,12 +16,15 @@ interface Props {
  * when they press Enter or move away. Anything that is not a number is
  * thrown away and the box shows the current value again.
  */
-export function NumberField({ label, value, onCommit, step = 0.1 }: Props) {
+export function NumberField({ label, value, onCommit, step = 0.1, decimals = 2 }: Props) {
   const id = useId()
   const [draft, setDraft] = useState<string | null>(null)
+  const cancelled = useRef(false)
 
   function commit() {
-    if (draft !== null) {
+    const wasCancelled = cancelled.current
+    cancelled.current = false
+    if (draft !== null && !wasCancelled) {
       const n = Number(draft)
       if (draft.trim() !== '' && Number.isFinite(n)) onCommit(n)
     }
@@ -34,14 +39,14 @@ export function NumberField({ label, value, onCommit, step = 0.1 }: Props) {
         type="number"
         inputMode="decimal"
         step={step}
-        value={draft ?? value.toFixed(2)}
-        onFocus={() => setDraft(value.toFixed(2))}
+        value={draft ?? value.toFixed(decimals)}
+        onFocus={() => setDraft(value.toFixed(decimals))}
         onChange={(e) => setDraft(e.target.value)}
         onBlur={commit}
         onKeyDown={(e) => {
           if (e.key === 'Enter') e.currentTarget.blur()
           if (e.key === 'Escape') {
-            setDraft(null)
+            cancelled.current = true
             e.currentTarget.blur()
           }
         }}

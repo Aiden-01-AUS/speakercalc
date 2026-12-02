@@ -120,9 +120,15 @@ here, propose it and wait for approval first (see "How we work").
   uses, its position (`x`, `y`, height), its `powerW`, its role (`main` or
   `delay`) and its aim direction. Each placed speaker picks its own model
   and power.
-- **Import:** check every speaker in the file. Import the valid ones, skip
+- A new speaker starts at 1/10 of its rated continuous power (10 dB below
+  full, matching the default headroom). Mains start with the model that has
+  the highest max SPL, delays with the lowest rated power. The user changes
+  either freely. 0 W means the speaker is off.
+- **Import:** importing adds to the library; a model with the same `id` as
+  one already there replaces it. Check every speaker in the file. Import the valid ones, skip
   any with a missing field or a value outside a sensible range (e.g.
-  sensitivity outside 70–120 dB, or power ≤ 0), and show a clear list of
+  sensitivity outside 70–120 dB, or power ≤ 0; the full ranges are
+  `NUMBER_RULES` in `src/model/speakerLibrary.ts`), and show a clear list of
   which speakers were skipped and why. A broken file must never crash the
   app.
 

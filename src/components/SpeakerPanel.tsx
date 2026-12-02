@@ -1,39 +1,49 @@
 import { useId, useState, type Dispatch } from 'react'
-import { Trash2 } from 'lucide-react'
+import { TriangleAlert, Trash2 } from 'lucide-react'
 import type { PlacedSpeaker, SpeakerRole } from '../model/room'
 import type { PlanAction } from '../model/roomReducer'
+import { modelLabel, type SpeakerModel } from '../model/speakerLibrary'
+import { speakerWarnings } from '../model/warnings'
 import { NumberField } from './NumberField'
 
 interface Props {
-  speaker: PlacedSpeaker | null
+  speaker: PlacedSpeaker
+  models: SpeakerModel[]
   dispatch: Dispatch<PlanAction>
 }
 
-/** Details of the selected speaker: name, role, exact position, and Remove. */
-export function SpeakerPanel({ speaker, dispatch }: Props) {
-  if (!speaker) {
-    return (
-      <section className="card" aria-labelledby="selected-heading">
-        <h2 id="selected-heading">No speaker selected</h2>
-        <p className="hint">
-          Press <strong>Add speaker</strong>, then drag it into place. Click a speaker to change it.
-        </p>
-      </section>
-    )
-  }
-
+/** Details of the selected speaker: name, role, model, power, position, and Remove. */
+export function SpeakerPanel({ speaker, models, dispatch }: Props) {
   const { id, position } = speaker
+  const model = models.find((m) => m.id === speaker.modelId)
+  const warnings = model ? speakerWarnings(model, speaker.powerW) : []
+
   return (
     <section className="card" aria-labelledby="selected-heading">
       <h2 id="selected-heading">Selected: {speaker.name}</h2>
       {/* key resets the box when another speaker is selected or the name changes elsewhere */}
-      <NameField key={`${id}:${speaker.name}`}name={speaker.name} onCommit={(name) => dispatch({ type: 'renameSpeaker', id, name })} />
+      <NameField key={`${id}:${speaker.name}`} name={speaker.name} onCommit={(name) => dispatch({ type: 'renameItem', id, name })} />
       <RoleField role={speaker.role} onChange={(role) => dispatch({ type: 'setRole', id, role })} />
-      <div className="pair">
-        <NumberField label="Across, x (m)" value={position.x} onCommit={(x) => dispatch({ type: 'moveSpeaker', id, position: { ...position, x } })} />
-        <NumberField label="From stage, y (m)" value={position.y} onCommit={(y) => dispatch({ type: 'moveSpeaker', id, position: { ...position, y } })} />
-      </div>
-      <button type="button" className="danger" onClick={() => dispatch({ type: 'removeSpeaker', id })}>
+      <ModelField models={models} modelId={speaker.modelId} onChange={(modelId) => dispatch({ type: 'setModel', id, modelId })} />
+      <NumberField label="Power (W)" value={speaker.powerW} step={1} decimals={0} onCommit={(powerW) => dispatch({ type: 'setPower', id, powerW })} />
+      {model && (
+        <p className="hint">
+          Rated {Math.round(model.powerContinuousW)} W continuous, max {model.maxSplDb.toFixed(1)} dB.
+          {speaker.powerW === 0 && ' At 0 W this speaker is off.'}
+        </p>
+      )}
+      {warnings.length > 0 && (
+        <div className="warning" role="alert">
+          <TriangleAlert size={16} aria-hidden="true" />
+          <div>
+            {warnings.map((w) => (
+              <p key={w}>{w}</p>
+            ))}
+          </div>
+        </div>
+      )}
+      <PositionFields id={id} x={position.x} y={position.y} dispatch={dispatch} />
+      <button type="button" className="danger" onClick={() => dispatch({ type: 'removeItem', id })}>
         <Trash2 size={16} aria-hidden="true" /> Remove speaker
       </button>
       <p className="hint">Tip: arrow keys move the selected speaker 0.1 m (1 m with Shift).</p>
@@ -41,7 +51,17 @@ export function SpeakerPanel({ speaker, dispatch }: Props) {
   )
 }
 
-function NameField({ name, onCommit }: { name: string; onCommit: (name: string) => void }) {
+/** Exact x and y boxes for a speaker or listener, in metres. */
+export function PositionFields({ id, x, y, dispatch }: { id: string; x: number; y: number; dispatch: Dispatch<PlanAction> }) {
+  return (
+    <div className="pair">
+      <NumberField label="Across, x (m)" value={x} onCommit={(nx) => dispatch({ type: 'moveItem', id, position: { x: nx, y } })} />
+      <NumberField label="From stage, y (m)" value={y} onCommit={(ny) => dispatch({ type: 'moveItem', id, position: { x, y: ny } })} />
+    </div>
+  )
+}
+
+export function NameField({ name, onCommit }: { name: string; onCommit: (name: string) => void }) {
   const id = useId()
   const [draft, setDraft] = useState(name)
   return (
@@ -69,6 +89,22 @@ function RoleField({ role, onChange }: { role: SpeakerRole; onChange: (role: Spe
       <select id={id} value={role} onChange={(e) => onChange(e.target.value as SpeakerRole)}>
         <option value="main">Main (by the stage)</option>
         <option value="delay">Delay (down the room)</option>
+      </select>
+    </div>
+  )
+}
+
+function ModelField({ models, modelId, onChange }: { models: SpeakerModel[]; modelId: string; onChange: (id: string) => void }) {
+  const id = useId()
+  return (
+    <div className="field">
+      <label htmlFor={id}>Model</label>
+      <select id={id} value={modelId} onChange={(e) => onChange(e.target.value)}>
+        {models.map((m) => (
+          <option key={m.id} value={m.id}>
+            {modelLabel(m)}
+          </option>
+        ))}
       </select>
     </div>
   )

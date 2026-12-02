@@ -1,5 +1,6 @@
 import { clampToRoom, type Point } from '../acoustics/geometry'
-import { roomSizeProblem, type PlacedSpeaker, type PlanState, type SpeakerRole } from './room'
+import { MAX_POWER_W, roomSizeProblem, startingPowerW, type PlacedSpeaker, type PlanState, type SpeakerRole } from './room'
+import { mergeLibrary, type SpeakerModel } from './speakerLibrary'
 
 /**
  * Every change to the room plan, as a pure function: old state and an
@@ -8,12 +9,15 @@ import { roomSizeProblem, type PlacedSpeaker, type PlanState, type SpeakerRole }
 
 export type PlanAction =
   | { type: 'addSpeaker' }
-  | { type: 'moveSpeaker'; id: string; position: Point }
+  | { type: 'moveItem'; id: string; position: Point }
   | { type: 'setRole'; id: string; role: SpeakerRole }
-  | { type: 'renameSpeaker'; id: string; name: string }
-  | { type: 'removeSpeaker'; id: string }
+  | { type: 'renameItem'; id: string; name: string }
+  | { type: 'removeItem'; id: string }
   | { type: 'select'; id: string | null }
   | { type: 'resizeRoom'; widthM: number; lengthM: number }
+  | { type: 'importModels'; models: SpeakerModel[] }
+  | { type: 'setModel'; id: string; modelId: string }
+  | { type: 'setPower'; id: string; powerW: number }
 
 /** How many main speakers "Add speaker" makes before it switches to delays. */
 const MAINS_BEFORE_DELAYS = 2
@@ -45,6 +49,18 @@ function startPosition(state: PlanState, role: SpeakerRole, mainsSoFar: number):
   return clampToRoom({ x: widthM / 2, y: lengthM / 2 + delaysSoFar * 2 }, state.room)
 }
 
+/**
+ * The model a new speaker gets: mains get the loudest model (highest max SPL),
+ * delays the smallest (lowest rated power). The user can change it after.
+ */
+function startingModel(models: readonly SpeakerModel[], role: SpeakerRole): SpeakerModel | undefined {
+  const better =
+    role === 'main'
+      ? (a: SpeakerModel, b: SpeakerModel) => (b.maxSplDb > a.maxSplDb ? b : a)
+      : (a: SpeakerModel, b: SpeakerModel) => (b.powerContinuousW < a.powerContinuousW ? b : a)
+  return models.length === 0 ? undefined : models.reduce(better)
+}
+
 function updateSpeaker(state: PlanState, id: string, change: (s: PlacedSpeaker) => PlacedSpeaker): PlanState {
   return { ...state, speakers: state.speakers.map((s) => (s.id === id ? change(s) : s)) }
 }
@@ -54,16 +70,20 @@ export function planReducer(state: PlanState, action: PlanAction): PlanState {
     case 'addSpeaker': {
       const mainsSoFar = state.speakers.filter((s) => s.role === 'main').length
       const role: SpeakerRole = mainsSoFar < MAINS_BEFORE_DELAYS ? 'main' : 'delay'
+      const model = startingModel(state.models, role)
+      if (!model) return state
       const speaker: PlacedSpeaker = {
         id: `speaker-${state.nextId}`,
         name: nextName(state.speakers, role),
         position: startPosition(state, role, mainsSoFar),
         role,
+        modelId: model.id,
+        powerW: startingPowerW(model),
       }
       return { ...state, speakers: [...state.speakers, speaker], selectedId: speaker.id, nextId: state.nextId + 1 }
     }
 
-    case 'moveSpeaker':
+    case 'moveItem':
       return updateSpeaker(state, action.id, (s) => ({ ...s, position: clampToRoom(action.position, state.room) }))
 
     case 'setRole':
@@ -75,13 +95,13 @@ export function planReducer(state: PlanState, action: PlanAction): PlanState {
         return { ...s, role: action.role, name }
       })
 
-    case 'renameSpeaker': {
+    case 'renameItem': {
       const name = action.name.trim()
       if (name === '') return state
       return updateSpeaker(state, action.id, (s) => ({ ...s, name }))
     }
 
-    case 'removeSpeaker':
+    case 'removeItem':
       return {
         ...state,
         speakers: state.speakers.filter((s) => s.id !== action.id),
@@ -90,6 +110,17 @@ export function planReducer(state: PlanState, action: PlanAction): PlanState {
 
     case 'select':
       return { ...state, selectedId: action.id }
+
+    case 'importModels':
+      return { ...state, models: mergeLibrary(state.models, action.models) }
+
+    case 'setModel':
+      if (!state.models.some((m) => m.id === action.modelId)) return state
+      return updateSpeaker(state, action.id, (s) => ({ ...s, modelId: action.modelId }))
+
+    case 'setPower':
+      if (!Number.isFinite(action.powerW) || action.powerW < 0 || action.powerW > MAX_POWER_W) return state
+      return updateSpeaker(state, action.id, (s) => ({ ...s, powerW: action.powerW }))
 
     case 'resizeRoom': {
       if (roomSizeProblem(action.widthM, action.lengthM) !== null) return state

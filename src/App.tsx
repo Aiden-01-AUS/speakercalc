@@ -4,6 +4,7 @@ import { initialPlanState } from './model/room'
 import { planReducer } from './model/roomReducer'
 import { RoomSizeInputs } from './components/RoomSizeInputs'
 import { RoomView } from './components/RoomView'
+import { SpeakerLibraryPanel } from './components/SpeakerLibraryPanel'
 import { SpeakerPanel } from './components/SpeakerPanel'
 
 function App() {
@@ -23,7 +24,16 @@ function App() {
 
       <main className="layout">
         <aside className="side">
-          <SpeakerPanel speaker={selected} dispatch={dispatch} />
+          {selected ? (
+            <SpeakerPanel speaker={selected} models={state.models} dispatch={dispatch} />
+          ) : (
+            <section className="card" aria-labelledby="selected-heading">
+              <h2 id="selected-heading">Nothing selected</h2>
+              <p className="hint">
+                Press <strong>Add speaker</strong>, then drag it into place. Click a speaker to change it.
+              </p>
+            </section>
+          )}
           {state.speakers.length > 0 && (
             <section className="card" aria-labelledby="list-heading">
               <h2 id="list-heading">Speakers ({state.speakers.length})</h2>
@@ -47,6 +57,7 @@ function App() {
               </ul>
             </section>
           )}
+          <SpeakerLibraryPanel models={state.models} dispatch={dispatch} />
         </aside>
 
         <section className="card room-card" aria-labelledby="room-heading">
