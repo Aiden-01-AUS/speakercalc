@@ -100,6 +100,11 @@ here, propose it and wait for approval first (see "How we work").
   (0.25 to 5 m, the finest that stays under 4000 squares). Shown in 5 bands
   of 3 dB in one-hue blue, counting down from the level 90% of the room is
   quieter than; louder spots share the top band.
+- **Coverage score:** the combined level at the centre of each grid square
+  in the audience area (same grid rule as the map, at 1.2 m ear height).
+  Spread = loudest − quietest. Even ≤ 6 dB, Fair ≤ 10 dB, Uneven above.
+  The audience area defaults to the whole room except the 3 m nearest the
+  stage.
 
 ## Assumptions and what is out of scope
 

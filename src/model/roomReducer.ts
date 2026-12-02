@@ -1,5 +1,7 @@
 import { clampToRoom, type Point } from '../acoustics/geometry'
 import {
+  MIN_AUDIENCE_SIDE_M,
+  type AudienceArea,
   DEFAULT_EAR_HEIGHT_M,
   DEFAULT_SPEAKER_HEIGHT_M,
   heightProblem,
@@ -36,6 +38,7 @@ export type PlanAction =
   | { type: 'setOffset'; offsetMs: number }
   | { type: 'setHeight'; id: string; heightM: number }
   | { type: 'loadPlan'; state: PlanState }
+  | { type: 'setAudienceArea'; area: AudienceArea | null }
 
 /** How many main speakers "Add speaker" makes before it switches to delays. */
 const MAINS_BEFORE_DELAYS = 2
@@ -86,6 +89,17 @@ function nextListenerName(listeners: readonly Listener[]): string {
     const name = `Listener ${n < 26 ? String.fromCharCode(65 + n) : n + 1}`
     if (!used.has(name)) return name
   }
+}
+
+/**
+ * An audience area put the right way round (x1 ≤ x2, y1 ≤ y2) and kept
+ * inside the room. Null if it ends up thinner than MIN_AUDIENCE_SIDE_M.
+ */
+function fitArea(area: AudienceArea, room: PlanState['room']): AudienceArea | null {
+  const a = clampToRoom({ x: Math.min(area.x1, area.x2), y: Math.min(area.y1, area.y2) }, room)
+  const b = clampToRoom({ x: Math.max(area.x1, area.x2), y: Math.max(area.y1, area.y2) }, room)
+  if (b.x - a.x < MIN_AUDIENCE_SIDE_M || b.y - a.y < MIN_AUDIENCE_SIDE_M) return null
+  return { x1: a.x, y1: a.y, x2: b.x, y2: b.y }
 }
 
 function updateSpeaker(state: PlanState, id: string, change: (s: PlacedSpeaker) => PlacedSpeaker): PlanState {
@@ -178,6 +192,12 @@ export function planReducer(state: PlanState, action: PlanAction): PlanState {
     case 'loadPlan':
       return action.state
 
+    case 'setAudienceArea': {
+      if (action.area === null) return { ...state, audienceArea: null }
+      const area = fitArea(action.area, state.room)
+      return area ? { ...state, audienceArea: area } : state
+    }
+
     case 'setHeight':
       if (heightProblem(action.heightM) !== null) return state
       return updateItem(state, action.id, (item) => ({ ...item, heightM: action.heightM }))
@@ -207,7 +227,8 @@ export function planReducer(state: PlanState, action: PlanAction): PlanState {
       // A smaller room pulls anything that is now outside back to the nearest wall.
       const speakers = state.speakers.map((s) => ({ ...s, position: clampToRoom(s.position, room) }))
       const listeners = state.listeners.map((l) => ({ ...l, position: clampToRoom(l.position, room) }))
-      return { ...state, room, speakers, listeners }
+      const audienceArea = state.audienceArea && (fitArea(state.audienceArea, room) ?? null)
+      return { ...state, room, speakers, listeners, audienceArea }
     }
   }
 }

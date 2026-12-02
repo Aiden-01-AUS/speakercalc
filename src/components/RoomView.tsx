@@ -4,12 +4,15 @@ import type { Listener, PlacedSpeaker, PlanState } from '../model/room'
 import type { PlanAction } from '../model/roomReducer'
 import { speakerWarnings } from '../model/warnings'
 import { bandIndex, type LevelMap } from '../model/levelMap'
+import type { Coverage } from '../model/coverage'
 
 interface Props {
   state: PlanState
   dispatch: Dispatch<PlanAction>
   /** Shade the room by predicted level, if given. */
   map?: LevelMap | null
+  /** Quietest and loudest spots in the audience area, marked Q and L. */
+  coverage?: Coverage | null
   /** Told where the pointer is in the room (metres), or null when it leaves. */
   onPointerAt?: (point: Point | null) => void
 }
@@ -32,7 +35,7 @@ const NUDGE_M = 0.1
  * runs down the screen but ours runs up from the stage, so every y is
  * drawn at (length − y). That keeps the stage (y = 0) at the bottom.
  */
-export function RoomView({ state, dispatch, map = null, onPointerAt }: Props) {
+export function RoomView({ state, dispatch, map = null, coverage = null, onPointerAt }: Props) {
   const { widthM, lengthM } = state.room
   const svgRef = useRef<SVGSVGElement>(null)
   const drag = useRef<{ id: string; grabOffset: Point } | null>(null)
@@ -167,6 +170,46 @@ export function RoomView({ state, dispatch, map = null, onPointerAt }: Props) {
       <text className="label faint" x={-0.3 * unit} y={lengthM + 0.3 * unit} fontSize={font * 0.7} textAnchor="end" dominantBaseline="hanging">
         (0, 0)
       </text>
+
+      {/* Audience area: dashed outline */}
+      {state.audienceArea && (
+        <g className="audience" aria-hidden="true">
+          <rect
+            x={state.audienceArea.x1}
+            y={svgY(state.audienceArea.y2)}
+            width={state.audienceArea.x2 - state.audienceArea.x1}
+            height={state.audienceArea.y2 - state.audienceArea.y1}
+          />
+          <text className="label faint" x={state.audienceArea.x1 + 0.4 * unit} y={svgY(state.audienceArea.y1) - 0.4 * unit} fontSize={font * 0.8}>
+            Audience area
+          </text>
+        </g>
+      )}
+      {coverage &&
+        (['quietest', 'loudest'] as const).map((which) => {
+          const { point, levelDb } = coverage[which]
+          const cx = point.x
+          const cy = svgY(point.y)
+          const r = marker * 0.6
+          // Label beside the marker, kept off the walls. L goes to the left, away from the speaker's own labels.
+          const toLeft = which === 'loudest' ? cx > widthM * 0.25 : cx > widthM * 0.75
+          const ty = point.y > lengthM - 1.5 * unit ? cy + r * 1.8 : point.y < 1.5 * unit ? cy - r * 1.8 : cy
+          return (
+            <g key={which} className={`spot ${which}`} role="img" aria-label={`${which === 'quietest' ? 'Quietest' : 'Loudest'} spot, ${levelDb.toFixed(1)} dB`}>
+              <polygon points={`${cx},${cy - r} ${cx + r},${cy} ${cx},${cy + r} ${cx - r},${cy}`} />
+              <text
+                className="label"
+                x={toLeft ? cx - r * 1.4 : cx + r * 1.4}
+                y={ty}
+                fontSize={font * 0.85}
+                dominantBaseline="middle"
+                textAnchor={toLeft ? 'end' : 'start'}
+              >
+                {which === 'quietest' ? 'Q' : 'L'} {levelDb.toFixed(1)} dB
+              </text>
+            </g>
+          )
+        })}
 
       {/* Lines from the listener being shown to each speaker, with the distance */}
       {activeListener &&

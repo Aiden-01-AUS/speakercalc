@@ -6,11 +6,15 @@ import { speedOfSound } from '../acoustics/acoustics'
 import { RoomView } from './RoomView'
 import { MapLegend } from './MapLegend'
 import type { LevelMap } from '../model/levelMap'
+import { EVEN_SPREAD_DB, FAIR_SPREAD_DB, type Coverage } from '../model/coverage'
+import { spotText, VERDICT_TEXT } from './CoveragePanel'
 
 interface Props {
   state: PlanState
   /** The loudness map, printed with the room if it is switched on. */
   map?: LevelMap | null
+  /** Coverage of the audience area, if one is marked. */
+  coverage?: Coverage | null
 }
 
 const m = (v: number) => `${v.toFixed(2)} m`
@@ -27,6 +31,7 @@ const ASSUMPTIONS = [
   'Distances under 1 m are treated as 1 m. A speaker at 0 W makes no sound.',
   'Levels from several speakers add as powers (the sounds arrive at slightly different times), not as perfectly in-step waves.',
   'Each delay is lined up with the main speaker nearest that listener. One precedence offset is used for the whole room.',
+  'Coverage is scored at the centre of each grid square in the audience area, at a seated ear height of 1.2 m. Even means a spread of 6 dB or less, Fair up to 10 dB, Uneven more than 10 dB.',
   'Speaker figures come from the speaker library. The built-in Example Audio models are made up, not real products.',
 ]
 
@@ -35,7 +40,7 @@ const ASSUMPTIONS = [
  * working (formula, then numbers, then answer). Hidden on screen; the print
  * stylesheet shows it instead of the app.
  */
-export function WorkedSheet({ state, map = null }: Props) {
+export function WorkedSheet({ state, map = null, coverage = null }: Props) {
   const c = speedOfSound(state.temperatureC)
   const today = new Date().toLocaleDateString('en-AU', { day: 'numeric', month: 'long', year: 'numeric' })
 
@@ -62,7 +67,7 @@ export function WorkedSheet({ state, map = null }: Props) {
 
       <section className="sheet-room">
         <h2>Room</h2>
-        <RoomView state={{ ...state, selectedId: null }} dispatch={() => {}} map={map} />
+        <RoomView state={{ ...state, selectedId: null }} dispatch={() => {}} map={map} coverage={coverage} />
         {map && <MapLegend map={map} pointerText="" />}
       </section>
 
@@ -183,6 +188,30 @@ export function WorkedSheet({ state, map = null }: Props) {
           </section>
         )
       })}
+
+      {state.audienceArea && (
+        <section>
+          <h2>Coverage of the audience area</h2>
+          <p>
+            Area: x {m(state.audienceArea.x1)} to {m(state.audienceArea.x2)}, y {m(state.audienceArea.y1)} to {m(state.audienceArea.y2)}.
+            {coverage && ` Checked at the centre of every ${coverage.stepM} m square (${coverage.samples} spots), ear height 1.2 m.`}
+          </p>
+          {coverage ? (
+            <ol className="steps">
+              <li>Quietest spot (Q): {spotText(coverage, 'quietest')}.</li>
+              <li>Loudest spot (L): {spotText(coverage, 'loudest')}.</li>
+              <li>
+                Spread = L − Q = {term(coverage.loudest.levelDb)} − {term(coverage.quietest.levelDb)} = <strong>{db(coverage.spreadDb)}</strong>
+              </li>
+              <li>
+                Verdict: <strong>{VERDICT_TEXT[coverage.verdict]}</strong> (Even ≤ {EVEN_SPREAD_DB} dB, Fair ≤ {FAIR_SPREAD_DB} dB, Uneven above).
+              </li>
+            </ol>
+          ) : (
+            <p>No speaker is playing, so there is nothing to score.</p>
+          )}
+        </section>
+      )}
 
       <section>
         <h2>Assumptions</h2>

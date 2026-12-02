@@ -929,3 +929,55 @@ details.listen-for ul {
   padding: 0.3rem;
   flex: none;
 }
+
+/* Audience area and coverage */
+.room .audience rect {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 1.5px;
+  stroke-dasharray: 8 5;
+  vector-effect: non-scaling-stroke;
+}
+
+.room .spot polygon {
+  stroke: var(--floor);
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+}
+
+.room .spot.quietest polygon {
+  fill: var(--muted);
+}
+
+.room .spot.loudest polygon {
+  fill: var(--text);
+}
+
+.coverage-numbers {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.25rem 0.75rem;
+  margin: 0.75rem 0 0.5rem;
+}
+
+.coverage-numbers dt {
+  color: var(--muted);
+}
+
+.coverage-numbers dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.verdict {
+  display: inline-block;
+  margin: 0.25rem 0;
+  padding: 0.15rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+}
+
+.verdict.uneven {
+  border-color: var(--problem);
+  color: var(--problem);
+}

@@ -3,6 +3,8 @@ import { Plus, Printer, Ruler, Speaker, TriangleAlert, User, X } from 'lucide-re
 import { initialPlanState, temperatureProblem } from './model/room'
 import { planReducer } from './model/roomReducer'
 import { levelMap, totalLevelAt } from './model/levelMap'
+import { coverageOf } from './model/coverage'
+import { CoveragePanel } from './components/CoveragePanel'
 import type { Point } from './acoustics/geometry'
 import { MapLegend } from './components/MapLegend'
 import { HearItPanel } from './components/HearItPanel'
@@ -41,6 +43,11 @@ function App() {
   // Only recomputed when speakers, models or the room change, not on every render.
   const { speakers, models, room } = state
   const map = useMemo(() => (showMap ? levelMap({ ...initialPlanState, speakers, models, room }) : null), [showMap, speakers, models, room])
+  const { audienceArea } = state
+  const coverage = useMemo(
+    () => coverageOf({ ...initialPlanState, speakers, models, room, audienceArea }),
+    [speakers, models, room, audienceArea],
+  )
   const pointerLevel = showMap && pointer ? totalLevelAt(state, pointer) : null
   const selectedSpeaker = state.speakers.find((s) => s.id === state.selectedId) ?? null
   const selectedListener = state.listeners.find((l) => l.id === state.selectedId) ?? null
@@ -162,7 +169,7 @@ function App() {
           <label className="map-toggle">
             <input type="checkbox" checked={showMap} onChange={(e) => setShowMap(e.target.checked)} /> Show loudness map
           </label>
-          <RoomView state={state} dispatch={dispatch} map={map} onPointerAt={setPointer} />
+          <RoomView state={state} dispatch={dispatch} map={map} coverage={coverage} onPointerAt={setPointer} />
           {map && (
             <MapLegend
               map={map}
@@ -189,11 +196,12 @@ function App() {
 
         <div className="right">
           <ResultsPanel state={state} dispatch={dispatch} />
+          <CoveragePanel state={state} coverage={coverage} dispatch={dispatch} />
           <HearItPanel state={state} />
         </div>
       </main>
       </div>
-      <WorkedSheet state={state} map={map} />
+      <WorkedSheet state={state} map={map} coverage={coverage} />
     </>
   )
 }

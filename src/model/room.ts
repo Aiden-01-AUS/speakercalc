@@ -83,6 +83,17 @@ export interface AudienceArea {
   y2: number
 }
 
+/** How far the default audience area starts from the stage, in metres. */
+export const AUDIENCE_SETBACK_M = 3
+
+/** Smallest audience area side, in metres. */
+export const MIN_AUDIENCE_SIDE_M = 0.5
+
+/** The audience area when first switched on: the whole room except the 3 m nearest the stage. */
+export function defaultAudienceArea(room: RoomSize): AudienceArea {
+  return { x1: 0, y1: Math.min(AUDIENCE_SETBACK_M, room.lengthM / 2), x2: room.widthM, y2: room.lengthM }
+}
+
 export interface PlanState {
   room: RoomSize
   /** The speaker library: every model a placed speaker can use. */
