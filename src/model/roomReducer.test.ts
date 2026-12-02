@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_STAGE_DEPTH_M, DEFAULT_STAGE_WIDTH_M, defaultStage, DEFAULT_ROOM_LENGTH_M, DEFAULT_ROOM_WIDTH_M, initialPlanState, roomSizeProblem, type PlanState } from './room'
+import { STAGE_ID, DEFAULT_STAGE_DEPTH_M, DEFAULT_STAGE_WIDTH_M, defaultStage, DEFAULT_ROOM_LENGTH_M, DEFAULT_ROOM_WIDTH_M, initialPlanState, roomSizeProblem, type PlanState } from './room'
 import { planReducer, type PlanAction } from './roomReducer'
 
 /** These tests are laid out for a 20 m × 40 m room with the stage in the middle, whatever the app's default size is. */
@@ -45,6 +45,21 @@ describe('room plan', () => {
     expect([(x1 + x2) / 2, (y1 + y2) / 2]).toEqual([testPlan.room.widthM / 2, testPlan.room.lengthM / 2])
     // A room smaller than the stage gets a stage as big as the room.
     expect(defaultStage({ widthM: 5, lengthM: 5 })).toEqual({ x1: 0, y1: 0, x2: 5, y2: 5 })
+  })
+
+  it('moves the stage by its centre without shrinking it, sliding it along the wall instead', () => {
+    const place = (x: number, y: number, widthM: number, depthM: number) =>
+      planReducer(testPlan, { type: 'placeStage', centre: { x, y }, widthM, depthM }).stage
+    expect(place(10, 30, 8, 6)).toEqual({ x1: 6, y1: 27, x2: 14, y2: 33 })
+    // Pushed past the left and back walls: same size, up against them.
+    expect(place(-50, 99, 8, 6)).toEqual({ x1: 0, y1: 34, x2: 8, y2: 40 })
+    // Bigger than the room: as big as the room. Smaller than the limit: the limit.
+    expect(place(10, 20, 30, 0.1)).toEqual({ x1: 0, y1: 19.75, x2: 20, y2: 20.25 })
+    expect(planReducer(testPlan, { type: 'placeStage', centre: { x: Number.NaN, y: 1 }, widthM: 8, depthM: 6 })).toBe(testPlan)
+  })
+
+  it('selects the stage like a speaker', () => {
+    expect(planReducer(testPlan, { type: 'select', id: STAGE_ID }).selectedId).toBe(STAGE_ID)
   })
 
   it('moves the stage, keeps it in the room, and refuses a sliver', () => {

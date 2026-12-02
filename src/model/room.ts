@@ -105,6 +105,22 @@ export function defaultStage(room: RoomSize): Rect {
   return { x1, y1, x2: x1 + widthM, y2: y1 + depthM }
 }
 
+/** The id used to select the stage, like a speaker or listener id. */
+export const STAGE_ID = 'stage'
+
+/**
+ * The stage with a given centre and size, in metres. The size is kept
+ * between MIN_AREA_SIDE_M and the room; the centre slides so the whole
+ * stage stays inside the room, so dragging it to a wall never shrinks it.
+ */
+export function placeStage(room: RoomSize, centre: Point, widthM: number, depthM: number): Rect {
+  const w = Math.min(Math.max(widthM, MIN_AREA_SIDE_M), room.widthM)
+  const d = Math.min(Math.max(depthM, MIN_AREA_SIDE_M), room.lengthM)
+  const cx = Math.min(Math.max(centre.x, w / 2), room.widthM - w / 2)
+  const cy = Math.min(Math.max(centre.y, d / 2), room.lengthM - d / 2)
+  return { x1: cx - w / 2, y1: cy - d / 2, x2: cx + w / 2, y2: cy + d / 2 }
+}
+
 /**
  * The stage for plans saved before the stage could move: along the front
  * wall (y = 0), the full width and 3 m deep, where those plans had it.

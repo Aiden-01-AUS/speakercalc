@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useReducer, useState } from 'react'
 import { Plus, Printer, Ruler, Speaker, TriangleAlert, User, X } from 'lucide-react'
-import { initialPlanState, temperatureProblem } from './model/room'
+import { initialPlanState, STAGE_ID, temperatureProblem } from './model/room'
 import { planReducer } from './model/roomReducer'
 import { levelMap, totalLevelAt } from './model/levelMap'
 import { coverageOf } from './model/coverage'
 import { bestDelays } from './model/bestDelay'
 import { DelaySettingsPanel } from './components/DelaySettingsPanel'
 import { CoveragePanel } from './components/CoveragePanel'
-import { StageFields } from './components/StageFields'
+import { StagePanel } from './components/StagePanel'
 import type { Point } from './acoustics/geometry'
 import { MapLegend } from './components/MapLegend'
 import { HearItPanel } from './components/HearItPanel'
@@ -107,7 +107,9 @@ function App() {
 
       <main className="layout">
         <aside className="side">
-          {selectedSpeaker ? (
+          {state.selectedId === STAGE_ID ? (
+            <StagePanel stage={state.stage} dispatch={dispatch} />
+          ) : selectedSpeaker ? (
             <SpeakerPanel key={selectedSpeaker.id} speaker={selectedSpeaker} models={state.models} dispatch={dispatch} />
           ) : selectedListener ? (
             <ListenerPanel key={selectedListener.id} listener={selectedListener} dispatch={dispatch} />
@@ -120,30 +122,42 @@ function App() {
               </p>
             </section>
           )}
-          {items.length > 0 && (
-            <section className="card" aria-labelledby="list-heading">
-              <h2 id="list-heading">In the stadium ({items.length})</h2>
-              <ul className="speaker-list">
-                {items.map((item) => (
-                  <li key={item.id}>
-                    <button
-                      type="button"
-                      className={item.id === state.selectedId ? 'current' : ''}
-                      aria-pressed={item.id === state.selectedId}
-                      onClick={() => dispatch({ type: 'select', id: item.id })}
-                    >
-                      <span className={`swatch ${'role' in item ? item.role : 'listener'}`} aria-hidden="true" />
-                      <span className="item-name">{item.name}</span>
-                      {overLimit(item.id) && <TriangleAlert className="item-warning" size={15} aria-label="pushed past its limits" />}
-                      <span className="where">
-                        {item.position.x.toFixed(2)}, {item.position.y.toFixed(2)} m
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
+          <section className="card" aria-labelledby="list-heading">
+            <h2 id="list-heading">In the stadium ({items.length + 1})</h2>
+            <ul className="speaker-list">
+              <li>
+                <button
+                  type="button"
+                  className={state.selectedId === STAGE_ID ? 'current' : ''}
+                  aria-pressed={state.selectedId === STAGE_ID}
+                  onClick={() => dispatch({ type: 'select', id: STAGE_ID })}
+                >
+                  <span className="swatch stage" aria-hidden="true" />
+                  <span className="item-name">Stage</span>
+                  <span className="where">
+                    {((state.stage.x1 + state.stage.x2) / 2).toFixed(2)}, {((state.stage.y1 + state.stage.y2) / 2).toFixed(2)} m
+                  </span>
+                </button>
+              </li>
+              {items.map((item) => (
+                <li key={item.id}>
+                  <button
+                    type="button"
+                    className={item.id === state.selectedId ? 'current' : ''}
+                    aria-pressed={item.id === state.selectedId}
+                    onClick={() => dispatch({ type: 'select', id: item.id })}
+                  >
+                    <span className={`swatch ${'role' in item ? item.role : 'listener'}`} aria-hidden="true" />
+                    <span className="item-name">{item.name}</span>
+                    {overLimit(item.id) && <TriangleAlert className="item-warning" size={15} aria-label="pushed past its limits" />}
+                    <span className="where">
+                      {item.position.x.toFixed(2)}, {item.position.y.toFixed(2)} m
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
           <SpeakerLibraryPanel models={state.models} dispatch={dispatch} />
         </aside>
 
@@ -174,7 +188,10 @@ function App() {
               )}
             </div>
           </div>
-          <StageFields stage={state.stage} dispatch={dispatch} />
+          <button type="button" className="stage-summary" onClick={() => dispatch({ type: 'select', id: STAGE_ID })}>
+            Stage: {(state.stage.x2 - state.stage.x1).toFixed(2)} × {(state.stage.y2 - state.stage.y1).toFixed(2)} m, centre (
+            {((state.stage.x1 + state.stage.x2) / 2).toFixed(2)}, {((state.stage.y1 + state.stage.y2) / 2).toFixed(2)} m). Change…
+          </button>
           <label className="map-toggle">
             <input type="checkbox" checked={showMap} onChange={(e) => setShowMap(e.target.checked)} /> Show loudness map
           </label>

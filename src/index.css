@@ -1026,3 +1026,42 @@ details.listen-for ul {
   cursor: pointer;
   color: var(--muted);
 }
+
+/* Moving and resizing the stage */
+.room .stage-item {
+  cursor: grab;
+  outline: none;
+}
+
+.room .stage-item.selected .stage,
+.room .stage-item:focus-visible .stage {
+  stroke: var(--focus);
+  stroke-width: 3px;
+}
+
+.room .stage-handle {
+  fill: var(--floor);
+  stroke: var(--focus);
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+  cursor: nwse-resize;
+}
+
+.swatch.stage {
+  background: var(--stage);
+  border: 1px solid var(--walls);
+}
+
+.stage-summary {
+  margin: 0.25rem 0 0.75rem;
+  padding: 0.25rem 0;
+  border: none;
+  background: none;
+  color: var(--focus);
+  text-align: left;
+  cursor: pointer;
+}
+
+.stage-summary:hover {
+  text-decoration: underline;
+}

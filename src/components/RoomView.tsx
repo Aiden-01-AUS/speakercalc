@@ -1,6 +1,6 @@
 import { useRef, type Dispatch, type KeyboardEvent, type PointerEvent } from 'react'
 import type { Point } from '../acoustics/geometry'
-import { STAGE_CLEARANCE_M, type Listener, type PlacedSpeaker, type PlanState, type Rect } from '../model/room'
+import { STAGE_CLEARANCE_M, STAGE_ID, type Listener, type PlacedSpeaker, type PlanState, type Rect } from '../model/room'
 import type { PlanAction } from '../model/roomReducer'
 import { speakerWarnings } from '../model/warnings'
 import { bandIndex, type LevelMap } from '../model/levelMap'
@@ -19,6 +19,12 @@ interface Props {
   /** Told where the pointer is in the room (metres), or null when it leaves. */
   onPointerAt?: (point: Point | null) => void
 }
+
+/** What is being dragged: a speaker or listener, the whole stage, or one stage corner. */
+type Drag =
+  | { kind: 'item'; id: string; grabOffset: Point }
+  | { kind: 'stage'; grabOffset: Point; widthM: number; depthM: number }
+  | { kind: 'corner'; fixed: Point }
 
 /** Grid spacings to choose from, in metres. */
 const GRID_STEPS_M = [1, 2, 5, 10, 20, 50]
@@ -41,7 +47,7 @@ const NUDGE_M = 0.1
 export function RoomView({ state, dispatch, map = null, coverage = null, best = null, onPointerAt }: Props) {
   const { widthM, lengthM } = state.room
   const svgRef = useRef<SVGSVGElement>(null)
-  const drag = useRef<{ id: string; grabOffset: Point } | null>(null)
+  const drag = useRef<Drag | null>(null)
 
   // Sizes that scale with the room, so labels stay readable in any room.
   const unit = Math.max(widthM, lengthM) / 40
@@ -63,8 +69,26 @@ export function RoomView({ state, dispatch, map = null, coverage = null, best = 
     if (!at) return
     e.stopPropagation()
     e.currentTarget.setPointerCapture(e.pointerId)
-    drag.current = { id: item.id, grabOffset: { x: item.position.x - at.x, y: item.position.y - at.y } }
+    drag.current = { kind: 'item', id: item.id, grabOffset: { x: item.position.x - at.x, y: item.position.y - at.y } }
     dispatch({ type: 'select', id: item.id })
+  }
+
+  /** Drag the whole stage by where it was grabbed; it keeps its size. */
+  function startStageDrag(e: PointerEvent<SVGGElement>) {
+    const at = pointerToRoom(e)
+    if (!at) return
+    e.stopPropagation()
+    e.currentTarget.setPointerCapture(e.pointerId)
+    const { x1, y1, x2, y2 } = state.stage
+    drag.current = { kind: 'stage', grabOffset: { x: (x1 + x2) / 2 - at.x, y: (y1 + y2) / 2 - at.y }, widthM: x2 - x1, depthM: y2 - y1 }
+    dispatch({ type: 'select', id: STAGE_ID })
+  }
+
+  /** Drag one corner of the stage; the opposite corner stays put. */
+  function startCornerDrag(e: PointerEvent<SVGRectElement>, fixed: Point) {
+    e.stopPropagation()
+    e.currentTarget.setPointerCapture(e.pointerId)
+    drag.current = { kind: 'corner', fixed }
   }
 
   function moveDrag(e: PointerEvent) {
@@ -74,13 +98,34 @@ export function RoomView({ state, dispatch, map = null, coverage = null, best = 
       const inside = at.x >= 0 && at.x <= widthM && at.y >= 0 && at.y <= lengthM
       onPointerAt(inside ? at : null)
     }
-    if (!drag.current) return
-    const { id, grabOffset } = drag.current
-    dispatch({ type: 'moveItem', id, position: { x: at.x + grabOffset.x, y: at.y + grabOffset.y } })
+    const d = drag.current
+    if (!d) return
+    if (d.kind === 'item') {
+      dispatch({ type: 'moveItem', id: d.id, position: { x: at.x + d.grabOffset.x, y: at.y + d.grabOffset.y } })
+    } else if (d.kind === 'stage') {
+      dispatch({ type: 'placeStage', centre: { x: at.x + d.grabOffset.x, y: at.y + d.grabOffset.y }, widthM: d.widthM, depthM: d.depthM })
+    } else {
+      dispatch({ type: 'setStage', stage: { x1: d.fixed.x, y1: d.fixed.y, x2: at.x, y2: at.y } })
+    }
   }
 
   function endDrag() {
     drag.current = null
+  }
+
+  function onStageKey(e: KeyboardEvent) {
+    const step = e.shiftKey ? 1 : NUDGE_M
+    const moves: Record<string, Point> = {
+      ArrowLeft: { x: -step, y: 0 },
+      ArrowRight: { x: step, y: 0 },
+      ArrowUp: { x: 0, y: step },
+      ArrowDown: { x: 0, y: -step },
+    }
+    const move = moves[e.key]
+    if (!move) return
+    e.preventDefault()
+    const { x1, y1, x2, y2 } = state.stage
+    dispatch({ type: 'placeStage', centre: { x: (x1 + x2) / 2 + move.x, y: (y1 + y2) / 2 + move.y }, widthM: x2 - x1, depthM: y2 - y1 })
   }
 
   function onItemKey(e: KeyboardEvent, item: PlacedSpeaker | Listener) {
@@ -151,24 +196,35 @@ export function RoomView({ state, dispatch, map = null, coverage = null, best = 
       ))}
       <rect className="walls" x={0} y={0} width={widthM} height={lengthM} />
 
-      {/* Stage: a block on the floor plan */}
-      <rect
-        className="stage"
-        x={state.stage.x1}
-        y={svgY(state.stage.y2)}
-        width={state.stage.x2 - state.stage.x1}
-        height={state.stage.y2 - state.stage.y1}
-      />
-      <text
-        className="label stage-label"
-        x={(state.stage.x1 + state.stage.x2) / 2}
-        y={svgY((state.stage.y1 + state.stage.y2) / 2)}
-        fontSize={font}
-        dominantBaseline="middle"
-        textAnchor="middle"
+      {/* Stage: a block on the floor plan. Drag to move; when selected, drag a corner to resize. */}
+      <g
+        className={`stage-item${state.selectedId === STAGE_ID ? ' selected' : ''}`}
+        tabIndex={0}
+        role="button"
+        aria-label={`Stage, ${formatM(state.stage.x2 - state.stage.x1)} across by ${formatM(state.stage.y2 - state.stage.y1)} along. Drag or use the arrow keys to move it.`}
+        aria-pressed={state.selectedId === STAGE_ID}
+        onPointerDown={startStageDrag}
+        onFocus={() => dispatch({ type: 'select', id: STAGE_ID })}
+        onKeyDown={onStageKey}
       >
-        Stage
-      </text>
+        <rect
+          className="stage"
+          x={state.stage.x1}
+          y={svgY(state.stage.y2)}
+          width={state.stage.x2 - state.stage.x1}
+          height={state.stage.y2 - state.stage.y1}
+        />
+        <text
+          className="label stage-label"
+          x={(state.stage.x1 + state.stage.x2) / 2}
+          y={svgY((state.stage.y1 + state.stage.y2) / 2)}
+          fontSize={font}
+          dominantBaseline="middle"
+          textAnchor="middle"
+        >
+          Stage
+        </text>
+      </g>
 
       {/* Sizes along the edges */}
       <text className="label" x={widthM / 2} y={-1.2 * unit} fontSize={font} textAnchor="middle">
@@ -348,6 +404,31 @@ export function RoomView({ state, dispatch, map = null, coverage = null, best = 
           </g>
         )
       })}
+
+      {/* Corner handles on the selected stage, above everything so they can always be grabbed */}
+      {state.selectedId === STAGE_ID &&
+        (() => {
+          const { x1, y1, x2, y2 } = state.stage
+          const h = marker * 0.7
+          const corners = [
+            { at: { x: x1, y: y1 }, fixed: { x: x2, y: y2 }, name: 'front left' },
+            { at: { x: x2, y: y1 }, fixed: { x: x1, y: y2 }, name: 'front right' },
+            { at: { x: x1, y: y2 }, fixed: { x: x2, y: y1 }, name: 'back left' },
+            { at: { x: x2, y: y2 }, fixed: { x: x1, y: y1 }, name: 'back right' },
+          ]
+          return corners.map((c) => (
+            <rect
+              key={c.name}
+              className="stage-handle"
+              aria-label={`Resize the stage from its ${c.name} corner`}
+              x={c.at.x - h / 2}
+              y={svgY(c.at.y) - h / 2}
+              width={h}
+              height={h}
+              onPointerDown={(e) => startCornerDrag(e, c.fixed)}
+            />
+          ))
+        })()}
 
       {/* Listeners */}
       {state.listeners.map((l) => {

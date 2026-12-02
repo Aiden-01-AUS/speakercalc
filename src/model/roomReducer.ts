@@ -3,6 +3,7 @@ import {
   defaultStage,
   DEFAULT_EAR_HEIGHT_M,
   fitRect,
+  placeStage,
   type AudienceArea,
   type Rect,
   DEFAULT_SPEAKER_HEIGHT_M,
@@ -42,6 +43,7 @@ export type PlanAction =
   | { type: 'loadPlan'; state: PlanState }
   | { type: 'setAudienceArea'; area: AudienceArea | null }
   | { type: 'setStage'; stage: Rect }
+  | { type: 'placeStage'; centre: Point; widthM: number; depthM: number }
 
 /** How many main speakers "Add speaker" makes before it switches to delays: one per stage edge. */
 const MAINS_BEFORE_DELAYS = 4
@@ -197,6 +199,12 @@ export function planReducer(state: PlanState, action: PlanAction): PlanState {
       if (action.area === null) return { ...state, audienceArea: null }
       const area = fitRect(action.area, state.room)
       return area ? { ...state, audienceArea: area } : state
+    }
+
+    case 'placeStage': {
+      const { centre, widthM, depthM } = action
+      if (![centre.x, centre.y, widthM, depthM].every(Number.isFinite)) return state
+      return { ...state, stage: placeStage(state.room, centre, widthM, depthM) }
     }
 
     case 'setStage': {
