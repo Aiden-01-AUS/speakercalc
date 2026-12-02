@@ -2,17 +2,339 @@
   color-scheme: light dark;
   font-family: system-ui, sans-serif;
   line-height: 1.5;
+
+  --bg: #f4f5f7;
+  --card: #ffffff;
+  --text: #1c1f24;
+  --muted: #5d6470;
+  --border: #d6d9de;
+  --toolbar: #1f2328;
+  --toolbar-text: #ffffff;
+  --accent: #c62828;
+  --accent-text: #ffffff;
+  --main-speaker: #d32f2f;
+  --delay-speaker: #263238;
+  --floor: #ffffff;
+  --grid: #e3e6ea;
+  --walls: #1c1f24;
+  --stage: #e7e9ec;
+  --focus: #1565c0;
+  --problem: #b71c1c;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #15171a;
+    --card: #1e2125;
+    --text: #e8eaed;
+    --muted: #a2a8b1;
+    --border: #3a3f46;
+    --toolbar: #0d0f11;
+    --accent: #e53935;
+    --main-speaker: #ef5350;
+    --delay-speaker: #cfd8dc;
+    --floor: #1a1d21;
+    --grid: #2c3036;
+    --walls: #e8eaed;
+    --stage: #2c3036;
+    --focus: #64b5f6;
+    --problem: #ff8a80;
+  }
+}
+
+* {
+  box-sizing: border-box;
 }
 
 body {
   margin: 0;
-  padding: 2rem;
-}
-
-main {
-  max-width: 40rem;
+  background: var(--bg);
+  color: var(--text);
 }
 
 code {
   font-family: ui-monospace, monospace;
+}
+
+h1,
+h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+}
+
+h1 {
+  font-size: 1.25rem;
+}
+
+h2 {
+  font-size: 1.05rem;
+  margin-bottom: 0.75rem;
+}
+
+button,
+input,
+select {
+  font: inherit;
+}
+
+button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.45rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--card);
+  color: var(--text);
+  cursor: pointer;
+}
+
+button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+
+button.danger {
+  color: var(--problem);
+  margin-top: 0.75rem;
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* Toolbar */
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 1rem;
+  background: var(--toolbar);
+  color: var(--toolbar-text);
+}
+
+/* Layout: side panel and room; stacks on a narrow screen */
+.layout {
+  display: grid;
+  grid-template-columns: 18rem 1fr;
+  gap: 1rem;
+  padding: 1rem;
+  align-items: start;
+}
+
+@media (max-width: 50rem) {
+  .layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+.side {
+  display: grid;
+  gap: 1rem;
+}
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 1rem;
+  min-width: 0;
+}
+
+.hint {
+  color: var(--muted);
+  font-size: 0.9rem;
+  margin: 0.5rem 0 0;
+}
+
+.field {
+  display: grid;
+  gap: 0.2rem;
+  margin-bottom: 0.6rem;
+}
+
+.field label {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.field input,
+.field select {
+  width: 100%;
+  padding: 0.4rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--card);
+  color: var(--text);
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+
+.problem {
+  color: var(--problem);
+  margin: 0;
+  flex-basis: 100%;
+  font-size: 0.9rem;
+}
+
+/* Speaker list */
+.speaker-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.3rem;
+}
+
+.speaker-list button {
+  width: 100%;
+  justify-content: flex-start;
+}
+
+.speaker-list button.current {
+  border-color: var(--focus);
+  font-weight: 600;
+}
+
+.speaker-list .where {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.swatch {
+  display: inline-block;
+  width: 0.8rem;
+  height: 0.8rem;
+  flex: none;
+}
+
+.swatch.main {
+  background: var(--main-speaker);
+}
+
+.swatch.delay {
+  background: var(--delay-speaker);
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+
+/* Room */
+.room-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.room-size {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.room-size .field {
+  width: 7rem;
+}
+
+svg.room {
+  display: block;
+  width: 100%;
+  max-height: 75vh;
+  touch-action: none;
+  user-select: none;
+}
+
+.room .floor {
+  fill: var(--floor);
+}
+
+.room .grid {
+  stroke: var(--grid);
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+}
+
+.room .walls {
+  fill: none;
+  stroke: var(--walls);
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+}
+
+.room .stage {
+  fill: var(--stage);
+  stroke: var(--border);
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+}
+
+.room .label {
+  fill: var(--text);
+}
+
+.room .faint {
+  fill: var(--muted);
+}
+
+.room .speaker {
+  cursor: grab;
+  outline: none;
+}
+
+.room .speaker:active {
+  cursor: grabbing;
+}
+
+.room .speaker.main .mark {
+  fill: var(--main-speaker);
+}
+
+.room .speaker.delay .mark {
+  fill: var(--delay-speaker);
+}
+
+.room .speaker .name {
+  font-weight: 600;
+}
+
+.room .selection {
+  fill: none;
+  stroke: var(--focus);
+  stroke-width: 1.5px;
+  stroke-dasharray: 4 3;
+  vector-effect: non-scaling-stroke;
+}
+
+.room .speaker:focus-visible .mark {
+  stroke: var(--focus);
+  stroke-width: 3px;
+  vector-effect: non-scaling-stroke;
+}
+
+.legend {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  padding: 0;
+  margin: 0.75rem 0 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
 }

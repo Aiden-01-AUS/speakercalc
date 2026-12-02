@@ -1,0 +1,190 @@
+import { useRef, type Dispatch, type KeyboardEvent, type PointerEvent } from 'react'
+import type { Point } from '../acoustics/geometry'
+import type { PlacedSpeaker, PlanState } from '../model/room'
+import type { PlanAction } from '../model/roomReducer'
+
+interface Props {
+  state: PlanState
+  dispatch: Dispatch<PlanAction>
+}
+
+/** Grid spacings to choose from, in metres. */
+const GRID_STEPS_M = [1, 2, 5, 10, 20, 50]
+
+/** The finest grid that draws no more than about 25 lines along the long side. */
+export function gridStepM(longestSideM: number): number {
+  return GRID_STEPS_M.find((step) => longestSideM / step <= 25) ?? 50
+}
+
+/** Distance a speaker moves per arrow-key press, in metres (Shift: 1 m). */
+const NUDGE_M = 0.1
+
+/**
+ * The room seen from above, drawn to scale.
+ *
+ * One SVG unit is one metre, so the browser does all the scaling. SVG's y
+ * runs down the screen but ours runs up from the stage, so every y is
+ * drawn at (length − y). That keeps the stage (y = 0) at the bottom.
+ */
+export function RoomView({ state, dispatch }: Props) {
+  const { widthM, lengthM } = state.room
+  const svgRef = useRef<SVGSVGElement>(null)
+  const drag = useRef<{ id: string; grabOffset: Point } | null>(null)
+
+  // Sizes that scale with the room, so labels stay readable in any room.
+  const unit = Math.max(widthM, lengthM) / 40
+  const margin = 3.5 * unit
+  const stageDepth = 2 * unit
+  const step = gridStepM(Math.max(widthM, lengthM))
+
+  const svgY = (yM: number) => lengthM - yM
+
+  /** The room position under the pointer, in metres. */
+  function pointerToRoom(e: PointerEvent): Point | null {
+    const ctm = svgRef.current?.getScreenCTM()
+    if (!ctm) return null
+    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(ctm.inverse())
+    return { x: p.x, y: lengthM - p.y }
+  }
+
+  function startDrag(e: PointerEvent<SVGGElement>, speaker: PlacedSpeaker) {
+    const at = pointerToRoom(e)
+    if (!at) return
+    e.stopPropagation()
+    e.currentTarget.setPointerCapture(e.pointerId)
+    drag.current = { id: speaker.id, grabOffset: { x: speaker.position.x - at.x, y: speaker.position.y - at.y } }
+    dispatch({ type: 'select', id: speaker.id })
+  }
+
+  function moveDrag(e: PointerEvent) {
+    if (!drag.current) return
+    const at = pointerToRoom(e)
+    if (!at) return
+    const { id, grabOffset } = drag.current
+    dispatch({ type: 'moveSpeaker', id, position: { x: at.x + grabOffset.x, y: at.y + grabOffset.y } })
+  }
+
+  function endDrag() {
+    drag.current = null
+  }
+
+  function onSpeakerKey(e: KeyboardEvent, speaker: PlacedSpeaker) {
+    const step = e.shiftKey ? 1 : NUDGE_M
+    const moves: Record<string, Point> = {
+      ArrowLeft: { x: -step, y: 0 },
+      ArrowRight: { x: step, y: 0 },
+      ArrowUp: { x: 0, y: step },
+      ArrowDown: { x: 0, y: -step },
+    }
+    const move = moves[e.key]
+    if (move) {
+      e.preventDefault()
+      const { x, y } = speaker.position
+      dispatch({ type: 'moveSpeaker', id: speaker.id, position: { x: x + move.x, y: y + move.y } })
+    } else if (e.key === 'Delete' || e.key === 'Backspace') {
+      e.preventDefault()
+      dispatch({ type: 'removeSpeaker', id: speaker.id })
+    }
+  }
+
+  const gridXs = range(step, widthM, step)
+  const gridYs = range(step, lengthM, step)
+  const marker = 0.9 * unit
+  const font = 0.85 * unit
+
+  return (
+    <svg
+      ref={svgRef}
+      className="room"
+      viewBox={`${-margin} ${-margin} ${widthM + 2 * margin} ${lengthM + 2 * margin + stageDepth}`}
+      role="group"
+      aria-label={`Room, ${widthM.toFixed(2)} m wide and ${lengthM.toFixed(2)} m long, stage at the bottom`}
+      onPointerMove={moveDrag}
+      onPointerUp={endDrag}
+      onPointerCancel={endDrag}
+      onPointerDown={() => dispatch({ type: 'select', id: null })}
+    >
+      {/* Floor and grid */}
+      <rect className="floor" x={0} y={0} width={widthM} height={lengthM} />
+      {gridXs.map((x) => (
+        <line key={`gx${x}`} className="grid" x1={x} y1={0} x2={x} y2={lengthM} />
+      ))}
+      {gridYs.map((y) => (
+        <line key={`gy${y}`} className="grid" x1={0} y1={svgY(y)} x2={widthM} y2={svgY(y)} />
+      ))}
+      <rect className="walls" x={0} y={0} width={widthM} height={lengthM} />
+
+      {/* Stage along y = 0, just outside the bottom wall */}
+      <rect className="stage" x={0} y={lengthM + 0.3 * unit} width={widthM} height={stageDepth} />
+      <text className="label" x={widthM / 2} y={lengthM + 0.3 * unit + stageDepth / 2} fontSize={font} dominantBaseline="middle" textAnchor="middle">
+        Stage
+      </text>
+
+      {/* Sizes along the edges */}
+      <text className="label" x={widthM / 2} y={-1.2 * unit} fontSize={font} textAnchor="middle">
+        {formatM(widthM)} wide
+      </text>
+      <text
+        className="label"
+        x={-1.2 * unit}
+        y={lengthM / 2}
+        fontSize={font}
+        textAnchor="middle"
+        transform={`rotate(-90 ${-1.2 * unit} ${lengthM / 2})`}
+      >
+        {formatM(lengthM)} long
+      </text>
+      <text className="label faint" x={widthM} y={lengthM + stageDepth + 1.3 * unit} fontSize={font * 0.8} textAnchor="end">
+        Grid: {step} m
+      </text>
+      <text className="label faint" x={-0.3 * unit} y={lengthM + 0.3 * unit} fontSize={font * 0.7} textAnchor="end" dominantBaseline="hanging">
+        (0, 0)
+      </text>
+
+      {/* Speakers */}
+      {state.speakers.map((s) => {
+        const cx = s.position.x
+        const cy = svgY(s.position.y)
+        const selected = s.id === state.selectedId
+        return (
+          <g
+            key={s.id}
+            className={`speaker ${s.role}${selected ? ' selected' : ''}`}
+            tabIndex={0}
+            role="button"
+            aria-label={`${s.name}, ${s.role} speaker, ${formatM(s.position.x)} across, ${formatM(s.position.y)} from the stage. Arrow keys move it, Delete removes it.`}
+            aria-pressed={selected}
+            onPointerDown={(e) => startDrag(e, s)}
+            onFocus={() => dispatch({ type: 'select', id: s.id })}
+            onKeyDown={(e) => onSpeakerKey(e, s)}
+          >
+            {selected && (
+              <rect className="selection" x={cx - marker * 1.1} y={cy - marker * 1.1} width={marker * 2.2} height={marker * 2.2} />
+            )}
+            {s.role === 'main' ? (
+              <rect className="mark" x={cx - marker / 2} y={cy - marker / 2} width={marker} height={marker} />
+            ) : (
+              <polygon
+                className="mark"
+                points={`${cx},${cy - marker * 0.65} ${cx + marker * 0.6},${cy + marker * 0.45} ${cx - marker * 0.6},${cy + marker * 0.45}`}
+              />
+            )}
+            <text className="label name" x={cx} y={cy - marker * 1.3} fontSize={font} textAnchor="middle">
+              {s.name}
+            </text>
+          </g>
+        )
+      })}
+    </svg>
+  )
+}
+
+function range(start: number, endExclusive: number, step: number): number[] {
+  const out: number[] = []
+  for (let v = start; v < endExclusive - 1e-9; v += step) out.push(v)
+  return out
+}
+
+function formatM(m: number): string {
+  return `${m.toFixed(2)} m`
+}
