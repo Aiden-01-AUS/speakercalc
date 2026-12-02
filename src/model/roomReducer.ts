@@ -4,6 +4,7 @@ import {
   DEFAULT_EAR_HEIGHT_M,
   fitRect,
   followStage,
+  rectCentre,
   isOnStage,
   placeStage,
   type AudienceArea,
@@ -92,7 +93,7 @@ function startPosition(state: PlanState, role: SpeakerRole, mainsSoFar: number):
  * the stage. Straight along +y (0°) if it is in the very middle.
  */
 function startingAimDeg(stage: Rect, position: Point): number {
-  const centre = { x: (stage.x1 + stage.x2) / 2, y: (stage.y1 + stage.y2) / 2 }
+  const centre = rectCentre(stage)
   return centre.x === position.x && centre.y === position.y ? 0 : bearingDeg(centre, position)
 }
 

@@ -12,7 +12,6 @@ interface Props {
   dispatch: Dispatch<PlanAction>
 }
 
-
 /** The precedence offset, and the one delay to dial into each delay speaker. */
 export function DelaySettingsPanel({ state, best, dispatch }: Props) {
   const where = state.audienceArea ? 'the audience area' : 'the stadium'

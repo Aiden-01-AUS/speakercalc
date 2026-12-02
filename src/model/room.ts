@@ -99,6 +99,16 @@ export interface Rect {
   y2: number
 }
 
+/** The middle of a rectangle, in metres. */
+export function rectCentre(rect: Rect): Point {
+  return { x: (rect.x1 + rect.x2) / 2, y: (rect.y1 + rect.y2) / 2 }
+}
+
+/** A rectangle's size, in metres: across (x) and along (y). */
+export function rectSize(rect: Rect): { widthM: number; depthM: number } {
+  return { widthM: rect.x2 - rect.x1, depthM: rect.y2 - rect.y1 }
+}
+
 /** Where the audience is, for the coverage score and best delays. */
 export type AudienceArea = Rect
 

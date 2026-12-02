@@ -1,5 +1,5 @@
 import type { Dispatch } from 'react'
-import { STAGE_CLEARANCE_M, type Rect } from '../model/room'
+import { rectCentre, rectSize, STAGE_CLEARANCE_M, type Rect } from '../model/room'
 import type { PlanAction } from '../model/roomReducer'
 import { NumberField } from './NumberField'
 
@@ -10,9 +10,8 @@ interface Props {
 
 /** The selected stage: its size and where its centre is, in metres. */
 export function StagePanel({ stage, dispatch }: Props) {
-  const widthM = stage.x2 - stage.x1
-  const depthM = stage.y2 - stage.y1
-  const centre = { x: (stage.x1 + stage.x2) / 2, y: (stage.y1 + stage.y2) / 2 }
+  const { widthM, depthM } = rectSize(stage)
+  const centre = rectCentre(stage)
   const place = (patch: Partial<{ x: number; y: number; widthM: number; depthM: number }>) => {
     const next = { x: centre.x, y: centre.y, widthM, depthM, ...patch }
     dispatch({ type: 'placeStage', centre: { x: next.x, y: next.y }, widthM: next.widthM, depthM: next.depthM })

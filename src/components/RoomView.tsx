@@ -1,6 +1,6 @@
 import { useRef, type Dispatch, type KeyboardEvent, type PointerEvent } from 'react'
 import type { Point } from '../acoustics/geometry'
-import { STAGE_CLEARANCE_M, STAGE_ID, type Listener, type PlacedSpeaker, type PlanState } from '../model/room'
+import { rectCentre, rectSize, STAGE_CLEARANCE_M, STAGE_ID, type Listener, type PlacedSpeaker, type PlanState } from '../model/room'
 import type { PlanAction } from '../model/roomReducer'
 import { speakerWarnings } from '../model/warnings'
 import { bandIndex, type LevelMap } from '../model/levelMap'
@@ -19,6 +19,18 @@ interface Props {
   best?: BestDelays | null
   /** Told where the pointer is in the room (metres), or null when it leaves. */
   onPointerAt?: (point: Point | null) => void
+}
+
+/** How far an arrow key moves the selected thing, in metres (Shift: 1 m), or null for other keys. */
+function arrowMove(e: KeyboardEvent): Point | null {
+  const step = e.shiftKey ? 1 : NUDGE_M
+  const moves: Record<string, Point> = {
+    ArrowLeft: { x: -step, y: 0 },
+    ArrowRight: { x: step, y: 0 },
+    ArrowUp: { x: 0, y: step },
+    ArrowDown: { x: 0, y: -step },
+  }
+  return moves[e.key] ?? null
 }
 
 /** What is being dragged: a speaker or listener, the whole stage, or one stage corner. */
@@ -80,8 +92,8 @@ export function RoomView({ state, dispatch, map = null, coverage = null, best = 
     if (!at) return
     e.stopPropagation()
     e.currentTarget.setPointerCapture(e.pointerId)
-    const { x1, y1, x2, y2 } = state.stage
-    drag.current = { kind: 'stage', grabOffset: { x: (x1 + x2) / 2 - at.x, y: (y1 + y2) / 2 - at.y }, widthM: x2 - x1, depthM: y2 - y1 }
+    const centre = rectCentre(state.stage)
+    drag.current = { kind: 'stage', grabOffset: { x: centre.x - at.x, y: centre.y - at.y }, ...rectSize(state.stage) }
     dispatch({ type: 'select', id: STAGE_ID })
   }
 
@@ -115,29 +127,15 @@ export function RoomView({ state, dispatch, map = null, coverage = null, best = 
   }
 
   function onStageKey(e: KeyboardEvent) {
-    const step = e.shiftKey ? 1 : NUDGE_M
-    const moves: Record<string, Point> = {
-      ArrowLeft: { x: -step, y: 0 },
-      ArrowRight: { x: step, y: 0 },
-      ArrowUp: { x: 0, y: step },
-      ArrowDown: { x: 0, y: -step },
-    }
-    const move = moves[e.key]
+    const move = arrowMove(e)
     if (!move) return
     e.preventDefault()
-    const { x1, y1, x2, y2 } = state.stage
-    dispatch({ type: 'placeStage', centre: { x: (x1 + x2) / 2 + move.x, y: (y1 + y2) / 2 + move.y }, widthM: x2 - x1, depthM: y2 - y1 })
+    const centre = rectCentre(state.stage)
+    dispatch({ type: 'placeStage', centre: { x: centre.x + move.x, y: centre.y + move.y }, ...rectSize(state.stage) })
   }
 
   function onItemKey(e: KeyboardEvent, item: PlacedSpeaker | Listener) {
-    const step = e.shiftKey ? 1 : NUDGE_M
-    const moves: Record<string, Point> = {
-      ArrowLeft: { x: -step, y: 0 },
-      ArrowRight: { x: step, y: 0 },
-      ArrowUp: { x: 0, y: step },
-      ArrowDown: { x: 0, y: -step },
-    }
-    const move = moves[e.key]
+    const move = arrowMove(e)
     if (move) {
       e.preventDefault()
       const { x, y } = item.position
