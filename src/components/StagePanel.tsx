@@ -33,7 +33,8 @@ export function StagePanel({ stage, dispatch }: Props) {
         Edges: x {stage.x1.toFixed(2)} to {stage.x2.toFixed(2)} m, y {stage.y1.toFixed(2)} to {stage.y2.toFixed(2)} m.
       </p>
       <p className="hint">
-        In the stadium, drag the stage to move it and drag a corner to resize it. Arrow keys move it 0.1 m (1 m with Shift). Spots on the stage or
+        In the stadium, drag the stage to move it and drag a corner to resize it. Arrow keys move it 0.1 m (1 m with Shift). Speakers on the stage
+        or its edge move with it. Spots on the stage or
         within {STAGE_CLEARANCE_M} m of it are not seats (dotted line).
       </p>
     </section>

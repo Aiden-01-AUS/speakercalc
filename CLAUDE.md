@@ -60,7 +60,9 @@ check it with a calculator.
   Spots on the stage or within 3 m of its edge are not seats: the coverage
   score and best delay leave them out. New mains appear at the middle of a
   stage edge (front, back, left, right), delays halfway between the stage
-  and the back wall. Plans saved before this (plan file version 1) keep a
+  and the back wall. Speakers on the stage (inside it or on its edge) move
+  with it, keeping their place on it when it is resized; everything else
+  stays put. Plans saved before this (plan file version 1) keep a
   stage along the front wall, full width and 3 m deep.
 - Height (z) is metres above the floor.
 - Calculate at full precision and round only for display. Show metres to

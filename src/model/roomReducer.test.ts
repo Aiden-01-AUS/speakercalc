@@ -58,6 +58,42 @@ describe('room plan', () => {
     expect(planReducer(testPlan, { type: 'placeStage', centre: { x: Number.NaN, y: 1 }, widthM: 8, depthM: 6 })).toBe(testPlan)
   })
 
+  it('carries speakers on the stage with it, and leaves the rest', () => {
+    // Four mains on the stage edges, a delay out in the audience, a listener.
+    let state = run(add, add, add, add, add, { type: 'addListener' })
+    // A speaker in the middle of the stage, and one just off its front edge.
+    const [inside, justOff] = [state.speakers[0].id, state.speakers[1].id]
+    state = planReducer(state, { type: 'moveItem', id: inside, position: { x: 10, y: 20 } })
+    state = planReducer(state, { type: 'moveItem', id: justOff, position: { x: 10, y: testPlan.stage.y1 - 0.5 } })
+    const before = state
+
+    const moved = planReducer(state, { type: 'placeStage', centre: { x: 12, y: 25 }, widthM: 8, depthM: 6 })
+    const dx = 2
+    const dy = 5
+    const at = (st: typeof state, i: number) => st.speakers[i].position
+    // Slid along with the stage:
+    for (const i of [0, 2, 3]) expect(at(moved, i)).toEqual({ x: at(before, i).x + dx, y: at(before, i).y + dy })
+    // Left where they were: the one just off the stage, the delay, and the listener.
+    expect(at(moved, 1)).toEqual(at(before, 1))
+    expect(at(moved, 4)).toEqual(at(before, 4))
+    expect(moved.listeners[0].position).toEqual(before.listeners[0].position)
+  })
+
+  it('keeps edge speakers at the same place on the edge when the stage is resized', () => {
+    const state = run(add, add, add, add)
+    // Drag the back-right corner out to make the stage twice as wide and twice as deep.
+    const { x1, y1, x2, y2 } = state.stage
+    const bigger = planReducer(state, { type: 'setStage', stage: { x1, y1, x2: x1 + 2 * (x2 - x1), y2: y1 + 2 * (y2 - y1) } })
+    const s = bigger.stage
+    const middle = { x: (s.x1 + s.x2) / 2, y: (s.y1 + s.y2) / 2 }
+    expect(bigger.speakers.map((sp) => sp.position)).toEqual([
+      { x: middle.x, y: s.y1 },
+      { x: middle.x, y: s.y2 },
+      { x: s.x1, y: middle.y },
+      { x: s.x2, y: middle.y },
+    ])
+  })
+
   it('selects the stage like a speaker', () => {
     expect(planReducer(testPlan, { type: 'select', id: STAGE_ID }).selectedId).toBe(STAGE_ID)
   })

@@ -105,6 +105,28 @@ export function defaultStage(room: RoomSize): Rect {
   return { x1, y1, x2: x1 + widthM, y2: y1 + depthM }
 }
 
+/** How far outside the stage edge a speaker can be and still count as on it, in metres (rounding room). */
+export const ON_STAGE_TOLERANCE_M = 0.01
+
+/** Whether a point is on the stage: inside it or on its edge. */
+export function isOnStage(stage: Rect, point: Point): boolean {
+  return distanceToRect(stage, point) <= ON_STAGE_TOLERANCE_M
+}
+
+/**
+ * Where a point on the old stage ends up on the new one, in metres: the
+ * same place relative to the stage. A move slides it along; a resize keeps
+ * it the same share of the way across, so a speaker at the middle of an
+ * edge stays at the middle of that edge.
+ */
+export function followStage(from: Rect, to: Rect, point: Point): Point {
+  const share = (v: number, a: number, b: number) => (b - a > 0 ? Math.min(Math.max((v - a) / (b - a), 0), 1) : 0.5)
+  return {
+    x: to.x1 + share(point.x, from.x1, from.x2) * (to.x2 - to.x1),
+    y: to.y1 + share(point.y, from.y1, from.y2) * (to.y2 - to.y1),
+  }
+}
+
 /** The id used to select the stage, like a speaker or listener id. */
 export const STAGE_ID = 'stage'
 

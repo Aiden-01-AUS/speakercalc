@@ -3,6 +3,8 @@ import {
   defaultStage,
   DEFAULT_EAR_HEIGHT_M,
   fitRect,
+  followStage,
+  isOnStage,
   placeStage,
   type AudienceArea,
   type Rect,
@@ -100,6 +102,13 @@ function nextListenerName(listeners: readonly Listener[]): string {
     const name = `Listener ${n < 26 ? String.fromCharCode(65 + n) : n + 1}`
     if (!used.has(name)) return name
   }
+}
+
+/** The plan with a new stage. Speakers on the old stage move with it, keeping their place on it. */
+function withStage(state: PlanState, stage: PlanState['stage']): PlanState {
+  const old = state.stage
+  const speakers = state.speakers.map((s) => (isOnStage(old, s.position) ? { ...s, position: followStage(old, stage, s.position) } : s))
+  return { ...state, stage, speakers }
 }
 
 function updateSpeaker(state: PlanState, id: string, change: (s: PlacedSpeaker) => PlacedSpeaker): PlanState {
@@ -204,12 +213,12 @@ export function planReducer(state: PlanState, action: PlanAction): PlanState {
     case 'placeStage': {
       const { centre, widthM, depthM } = action
       if (![centre.x, centre.y, widthM, depthM].every(Number.isFinite)) return state
-      return { ...state, stage: placeStage(state.room, centre, widthM, depthM) }
+      return withStage(state, placeStage(state.room, centre, widthM, depthM))
     }
 
     case 'setStage': {
       const stage = fitRect(action.stage, state.room)
-      return stage ? { ...state, stage } : state
+      return stage ? withStage(state, stage) : state
     }
 
     case 'setHeight':
@@ -244,7 +253,7 @@ export function planReducer(state: PlanState, action: PlanAction): PlanState {
       const audienceArea = state.audienceArea && fitRect(state.audienceArea, room)
       // A stage squeezed to a sliver by the new walls starts again in the middle.
       const stage = fitRect(state.stage, room) ?? defaultStage(room)
-      return { ...state, room, speakers, listeners, audienceArea, stage }
+      return withStage({ ...state, room, speakers, listeners, audienceArea }, stage)
     }
   }
 }
