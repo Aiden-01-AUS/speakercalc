@@ -981,3 +981,21 @@ details.listen-for ul {
   border-color: var(--problem);
   color: var(--problem);
 }
+
+/* Best delay marks */
+.room .delay-mark path {
+  stroke: var(--text);
+  stroke-width: 2.5px;
+  vector-effect: non-scaling-stroke;
+}
+
+.room .delay-mark.echo circle {
+  fill: none;
+  stroke: var(--problem);
+  stroke-width: 2.5px;
+  vector-effect: non-scaling-stroke;
+}
+
+.room .delay-mark.echo text {
+  fill: var(--problem);
+}

@@ -1,13 +1,9 @@
-import { useState, type Dispatch } from 'react'
 import { Timer, TriangleAlert, User, Volume2 } from 'lucide-react'
-import { offsetProblem, type PlanState } from '../model/room'
-import type { PlanAction } from '../model/roomReducer'
+import type { PlanState } from '../model/room'
 import { delaysAtListener, levelsAtListener } from '../model/results'
-import { NumberField } from './NumberField'
 
 interface Props {
   state: PlanState
-  dispatch: Dispatch<PlanAction>
 }
 
 const m = (v: number) => `${v.toFixed(2)} m`
@@ -15,8 +11,7 @@ const db = (v: number) => `${v.toFixed(1)} dB`
 const ms = (v: number) => `${v.toFixed(1)} ms`
 
 /** Levels and delay times for the listener being shown, with the working. */
-export function ResultsPanel({ state, dispatch }: Props) {
-  const [offsetError, setOffsetError] = useState<string | null>(null)
+export function ResultsPanel({ state }: Props) {
   const listener = state.listeners.find((l) => l.id === state.activeListenerId)
 
   if (!listener) {
@@ -82,22 +77,7 @@ export function ResultsPanel({ state, dispatch }: Props) {
       <h3>
         <Timer size={18} aria-hidden="true" /> Delay times
       </h3>
-      <NumberField
-        label="Precedence offset (ms)"
-        value={state.offsetMs}
-        step={1}
-        decimals={1}
-        onCommit={(offsetMs) => {
-          const why = offsetProblem(offsetMs)
-          setOffsetError(why)
-          if (why === null) dispatch({ type: 'setOffset', offsetMs })
-        }}
-      />
-      {offsetError && (
-        <p className="problem" role="alert">
-          {offsetError}
-        </p>
-      )}
+      <p className="hint">For {listener.name} only, with a {ms(state.offsetMs)} offset. See Delay settings for the one setting per speaker.</p>
 
       {problem && <p className="problem">{problem}</p>}
       {!problem && delays.length === 0 && <p className="hint">No delay speakers. Set a speaker's role to Delay to see its delay time.</p>}

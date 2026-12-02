@@ -4,6 +4,8 @@ import { initialPlanState, temperatureProblem } from './model/room'
 import { planReducer } from './model/roomReducer'
 import { levelMap, totalLevelAt } from './model/levelMap'
 import { coverageOf } from './model/coverage'
+import { bestDelays } from './model/bestDelay'
+import { DelaySettingsPanel } from './components/DelaySettingsPanel'
 import { CoveragePanel } from './components/CoveragePanel'
 import type { Point } from './acoustics/geometry'
 import { MapLegend } from './components/MapLegend'
@@ -47,6 +49,11 @@ function App() {
   const coverage = useMemo(
     () => coverageOf({ ...initialPlanState, speakers, models, room, audienceArea }),
     [speakers, models, room, audienceArea],
+  )
+  const { temperatureC, offsetMs } = state
+  const best = useMemo(
+    () => bestDelays({ ...initialPlanState, speakers, models, room, audienceArea, temperatureC, offsetMs }),
+    [speakers, models, room, audienceArea, temperatureC, offsetMs],
   )
   const pointerLevel = showMap && pointer ? totalLevelAt(state, pointer) : null
   const selectedSpeaker = state.speakers.find((s) => s.id === state.selectedId) ?? null
@@ -169,7 +176,7 @@ function App() {
           <label className="map-toggle">
             <input type="checkbox" checked={showMap} onChange={(e) => setShowMap(e.target.checked)} /> Show loudness map
           </label>
-          <RoomView state={state} dispatch={dispatch} map={map} coverage={coverage} onPointerAt={setPointer} />
+          <RoomView state={state} dispatch={dispatch} map={map} coverage={coverage} best={best} onPointerAt={setPointer} />
           {map && (
             <MapLegend
               map={map}
@@ -195,13 +202,14 @@ function App() {
         </section>
 
         <div className="right">
-          <ResultsPanel state={state} dispatch={dispatch} />
+          <ResultsPanel state={state} />
+          <DelaySettingsPanel state={state} best={best} dispatch={dispatch} />
           <CoveragePanel state={state} coverage={coverage} dispatch={dispatch} />
           <HearItPanel state={state} />
         </div>
       </main>
       </div>
-      <WorkedSheet state={state} map={map} coverage={coverage} />
+      <WorkedSheet state={state} map={map} coverage={coverage} best={best} />
     </>
   )
 }

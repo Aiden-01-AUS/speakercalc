@@ -39,29 +39,35 @@ export function coverageVerdict(spreadDb: number): CoverageVerdict {
 }
 
 /** Coverage over the audience area, or null if there is no area or nothing is playing. */
-export function coverageOf(state: PlanState, area: AudienceArea | null = state.audienceArea): Coverage | null {
-  if (!area) return null
+/** Grid spots over an area: the centre of each square, kept inside the area. Step chosen like the loudness map. */
+export function areaSpots(area: AudienceArea): { stepM: number; spots: Point[] } {
   const widthM = area.x2 - area.x1
   const lengthM = area.y2 - area.y1
   const stepM = mapStepM(Math.max(widthM, 0.01), Math.max(lengthM, 0.01))
   const cols = Math.max(1, Math.ceil(widthM / stepM))
   const rows = Math.max(1, Math.ceil(lengthM / stepM))
-
-  let quietest: Spot | null = null
-  let loudest: Spot | null = null
+  const spots: Point[] = []
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
-      const point = {
-        x: Math.min(area.x1 + (c + 0.5) * stepM, area.x2),
-        y: Math.min(area.y1 + (r + 0.5) * stepM, area.y2),
-      }
-      const levelDb = totalLevelAt(state, point)
-      if (levelDb === null) continue
-      if (!quietest || levelDb < quietest.levelDb) quietest = { point, levelDb }
-      if (!loudest || levelDb > loudest.levelDb) loudest = { point, levelDb }
+      spots.push({ x: Math.min(area.x1 + (c + 0.5) * stepM, area.x2), y: Math.min(area.y1 + (r + 0.5) * stepM, area.y2) })
     }
+  }
+  return { stepM, spots }
+}
+
+/** Coverage over the audience area, or null if there is no area or nothing is playing. */
+export function coverageOf(state: PlanState, area: AudienceArea | null = state.audienceArea): Coverage | null {
+  if (!area) return null
+  const { stepM, spots } = areaSpots(area)
+  let quietest: Spot | null = null
+  let loudest: Spot | null = null
+  for (const point of spots) {
+    const levelDb = totalLevelAt(state, point)
+    if (levelDb === null) continue
+    if (!quietest || levelDb < quietest.levelDb) quietest = { point, levelDb }
+    if (!loudest || levelDb > loudest.levelDb) loudest = { point, levelDb }
   }
   if (!quietest || !loudest) return null
   const spreadDb = loudest.levelDb - quietest.levelDb
-  return { quietest, loudest, spreadDb, verdict: coverageVerdict(spreadDb), stepM, samples: cols * rows }
+  return { quietest, loudest, spreadDb, verdict: coverageVerdict(spreadDb), stepM, samples: spots.length }
 }

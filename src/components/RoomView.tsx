@@ -5,6 +5,7 @@ import type { PlanAction } from '../model/roomReducer'
 import { speakerWarnings } from '../model/warnings'
 import { bandIndex, type LevelMap } from '../model/levelMap'
 import type { Coverage } from '../model/coverage'
+import type { BestDelays } from '../model/bestDelay'
 
 interface Props {
   state: PlanState
@@ -13,6 +14,8 @@ interface Props {
   map?: LevelMap | null
   /** Quietest and loudest spots in the audience area, marked Q and L. */
   coverage?: Coverage | null
+  /** Best delay settings: the seat each is set for is marked, and any echo seat. */
+  best?: BestDelays | null
   /** Told where the pointer is in the room (metres), or null when it leaves. */
   onPointerAt?: (point: Point | null) => void
 }
@@ -35,7 +38,7 @@ const NUDGE_M = 0.1
  * runs down the screen but ours runs up from the stage, so every y is
  * drawn at (length − y). That keeps the stage (y = 0) at the bottom.
  */
-export function RoomView({ state, dispatch, map = null, coverage = null, onPointerAt }: Props) {
+export function RoomView({ state, dispatch, map = null, coverage = null, best = null, onPointerAt }: Props) {
   const { widthM, lengthM } = state.room
   const svgRef = useRef<SVGSVGElement>(null)
   const drag = useRef<{ id: string; grabOffset: Point } | null>(null)
@@ -210,6 +213,32 @@ export function RoomView({ state, dispatch, map = null, coverage = null, onPoint
             </g>
           )
         })}
+
+      {/* Where each best delay is set for (+), and seats at risk of an echo (!) */}
+      {best?.delays.flatMap((d) => {
+        const marks = []
+        if (d.setFor) marks.push({ key: 'set', point: d.setFor.seat, text: `${d.delaySpeaker.name} set here`, echo: false })
+        if (d.echoRisk && d.latest) marks.push({ key: 'echo', point: d.latest.seat, text: `Echo risk (${d.latest.laterByMs.toFixed(1)} ms)`, echo: true })
+        return marks.map((mk) => {
+          const cx = mk.point.x
+          const cy = svgY(mk.point.y)
+          const r = marker * 0.45
+          const toLeft = cx > widthM * 0.6
+          const ty = mk.point.y > lengthM - 1.5 * unit ? cy + r * 2.4 : cy
+          return (
+            <g key={`${d.delaySpeaker.id}-${mk.key}`} className={`delay-mark${mk.echo ? ' echo' : ''}`} role="img" aria-label={mk.text}>
+              {mk.echo ? (
+                <circle cx={cx} cy={cy} r={r} />
+              ) : (
+                <path d={`M ${cx - r} ${cy} L ${cx + r} ${cy} M ${cx} ${cy - r} L ${cx} ${cy + r}`} />
+              )}
+              <text className="label" x={toLeft ? cx - r * 1.6 : cx + r * 1.6} y={ty} fontSize={font * 0.75} dominantBaseline="middle" textAnchor={toLeft ? 'end' : 'start'}>
+                {mk.text}
+              </text>
+            </g>
+          )
+        })
+      })}
 
       {/* Lines from the listener being shown to each speaker, with the distance */}
       {activeListener &&

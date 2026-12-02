@@ -84,6 +84,12 @@ here, propose it and wait for approval first (see "How we work").
   The main distance is to the main speaker **nearest** the listener (its
   sound arrives first). There is one offset for the whole room. Limits:
   air temperature −20 to 50 °C, offset 0 to 50 ms.
+- **Best delay (agreed):** one setting per delay speaker. It covers the
+  grid spots (audience area, or the whole room if none; 1.2 m ear height)
+  where it is the loudest single speaker. Best delay = the delay formula at
+  the covered spot with the largest arrival gap (largest gap + offset). At
+  each covered spot it arrives (setting − gap) ms after the main; warn if
+  that is over **30 ms** (echo risk).
 - **Amplifier power for a target SPL:**
   `power = 10 ^ ((target SPL + headroom − sensitivity + 20 × log10(distance)) ÷ 10)`.
   Default headroom is **10 dB**, which the user can change. Headroom 0

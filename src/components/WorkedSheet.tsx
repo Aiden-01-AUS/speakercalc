@@ -8,6 +8,7 @@ import { MapLegend } from './MapLegend'
 import type { LevelMap } from '../model/levelMap'
 import { EVEN_SPREAD_DB, FAIR_SPREAD_DB, type Coverage } from '../model/coverage'
 import { spotText, VERDICT_TEXT } from './CoveragePanel'
+import { ECHO_LIMIT_MS, type BestDelays } from '../model/bestDelay'
 
 interface Props {
   state: PlanState
@@ -15,6 +16,8 @@ interface Props {
   map?: LevelMap | null
   /** Coverage of the audience area, if one is marked. */
   coverage?: Coverage | null
+  /** Best delay setting for each delay speaker. */
+  best?: BestDelays | null
 }
 
 const m = (v: number) => `${v.toFixed(2)} m`
@@ -32,6 +35,7 @@ const ASSUMPTIONS = [
   'Levels from several speakers add as powers (the sounds arrive at slightly different times), not as perfectly in-step waves.',
   'Each delay is lined up with the main speaker nearest that listener. One precedence offset is used for the whole room.',
   'Coverage is scored at the centre of each grid square in the audience area, at a seated ear height of 1.2 m. Even means a spread of 6 dB or less, Fair up to 10 dB, Uneven more than 10 dB.',
+  `Best delay: for each delay speaker, the seats it covers are the grid spots (in the audience area, or the whole room if none is marked) where it is the loudest single speaker, at a seated ear height of 1.2 m. It is set for the covered seat that needs the most delay, so it is never heard before the main at any seat it covers. Arriving more than ${ECHO_LIMIT_MS} ms after the main is flagged as an echo risk.`,
   'Speaker figures come from the speaker library. The built-in Example Audio models are made up, not real products.',
 ]
 
@@ -40,7 +44,7 @@ const ASSUMPTIONS = [
  * working (formula, then numbers, then answer). Hidden on screen; the print
  * stylesheet shows it instead of the app.
  */
-export function WorkedSheet({ state, map = null, coverage = null }: Props) {
+export function WorkedSheet({ state, map = null, coverage = null, best = null }: Props) {
   const c = speedOfSound(state.temperatureC)
   const today = new Date().toLocaleDateString('en-AU', { day: 'numeric', month: 'long', year: 'numeric' })
 
@@ -67,7 +71,7 @@ export function WorkedSheet({ state, map = null, coverage = null }: Props) {
 
       <section className="sheet-room">
         <h2>Room</h2>
-        <RoomView state={{ ...state, selectedId: null }} dispatch={() => {}} map={map} coverage={coverage} />
+        <RoomView state={{ ...state, selectedId: null }} dispatch={() => {}} map={map} coverage={coverage} best={best} />
         {map && <MapLegend map={map} pointerText="" />}
       </section>
 
@@ -188,6 +192,44 @@ export function WorkedSheet({ state, map = null, coverage = null }: Props) {
           </section>
         )
       })}
+
+      {best && (best.problem || best.delays.length > 0) && (
+        <section>
+          <h2>Best delay for each delay speaker</h2>
+          <p>
+            One setting per delay speaker, worked out over {state.audienceArea ? 'the audience area' : 'the whole room'} at every {best.stepM} m, ear
+            height 1.2 m. Speed of sound {speedOfSound(state.temperatureC).toFixed(2)} m/s, offset {ms(state.offsetMs)}.
+          </p>
+          {best.problem && <p>{best.problem}</p>}
+          <ol className="steps">
+            {best.delays.map((d) => (
+              <li key={d.delaySpeaker.id}>
+                <strong>{d.delaySpeaker.name}</strong>:{' '}
+                {d.setFor ? (
+                  <>
+                    loudest speaker at {d.seats} spots. The one needing the most delay is at ({m(d.setFor.seat.x)}, {m(d.setFor.seat.y)}), lined up
+                    with {d.setFor.mainSpeaker.name}.
+                    <br />({m(d.setFor.mainDistanceM)} − {m(d.setFor.delayDistanceM)}) ÷ {d.setFor.speedMps.toFixed(2)} m/s × 1000 ={' '}
+                    {term(d.setFor.arrivalGapMs)} ms
+                    <br />
+                    {term(d.setFor.arrivalGapMs)} ms + {ms(d.setFor.offsetMs)} offset ={' '}
+                    {d.clamped ? <>below zero, so <strong>0.0 ms</strong></> : <strong>{ms(d.delayMs)}</strong>}
+                    {d.latest && (
+                      <>
+                        <br />
+                        Latest after the main: {ms(d.latest.laterByMs)} at ({m(d.latest.seat.x)}, {m(d.latest.seat.y)}).{' '}
+                        {d.echoRisk ? <strong>Over {ECHO_LIMIT_MS} ms: echo risk.</strong> : `Within ${ECHO_LIMIT_MS} ms.`}
+                      </>
+                    )}
+                  </>
+                ) : (
+                  'not the loudest speaker anywhere, so it has no seats to line up for.'
+                )}
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
 
       {state.audienceArea && (
         <section>
