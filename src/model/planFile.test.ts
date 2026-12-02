@@ -63,7 +63,7 @@ describe('saving and loading a plan', () => {
     data.listeners[0].position = { x: 99, y: 10 }
     const { state, notes } = parsePlan(JSON.stringify(data))
     expect(state!.listeners[0].position).toEqual({ x: 24, y: 10 })
-    expect(notes[0]).toMatch(/outside the room/)
+    expect(notes[0]).toMatch(/outside the stadium/)
   })
 
   it('uses defaults for a bad temperature or offset, with a note', () => {
@@ -80,7 +80,7 @@ describe('saving and loading a plan', () => {
   it('gives plans saved before the stage could move (version 1) a stage along the front wall, with a note', () => {
     const { state, notes } = parsePlan(JSON.stringify({ ...saved(), version: 1, stage: undefined }))
     expect(state!.stage).toEqual(frontWallStage(plan.room))
-    expect(notes.join(' ')).toMatch(/front wall/)
+    expect(notes.join(' ')).toMatch(/front edge/)
     // Nothing else moves.
     expect(state!.speakers.map((sp) => sp.position)).toEqual(plan.speakers.map((sp) => sp.position))
   })

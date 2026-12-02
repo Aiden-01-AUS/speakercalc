@@ -64,8 +64,8 @@ export function parsePlan(text: string): PlanLoad {
   const notes: string[] = []
 
   const room = isObject(data.room) ? { widthM: data.room.widthM as number, lengthM: data.room.lengthM as number } : null
-  const roomWhy = room ? roomSizeProblem(room.widthM, room.lengthM) : 'The room size is missing.'
-  if (!room || roomWhy) return fail(roomWhy ?? 'The room size is missing.')
+  const roomWhy = room ? roomSizeProblem(room.widthM, room.lengthM) : 'The stadium size is missing.'
+  if (!room || roomWhy) return fail(roomWhy ?? 'The stadium size is missing.')
 
   const library = parseSpeakerLibrary(JSON.stringify({ speakers: Array.isArray(data.models) ? data.models : [] }))
   if (library.models.length === 0) return fail('The plan has no usable speaker models.')
@@ -174,7 +174,7 @@ function basicProblem(raw: unknown, usedIds: Set<string>): string | null {
 
 function placed(position: Point, room: PlanState['room'], label: string, notes: string[]): Point {
   const inside = clampToRoom(position, room)
-  if (inside.x !== position.x || inside.y !== position.y) notes.push(`${label} was outside the room and was moved to the nearest wall.`)
+  if (inside.x !== position.x || inside.y !== position.y) notes.push(`${label} was outside the stadium and was moved to the nearest edge.`)
   return inside
 }
 
@@ -199,12 +199,12 @@ function readArea(value: unknown, room: PlanState['room'], notes: string[]): Pla
 
 function readStage(version: number, value: unknown, room: PlanState['room'], notes: string[]): Rect {
   if (version < 2) {
-    notes.push('This plan was made with the stage along the front wall, so it keeps a stage there: full width, 3 m deep.')
+    notes.push('This plan was made with the stage along the front edge, so it keeps a stage there: full width, 3 m deep.')
     return frontWallStage(room)
   }
   const stage = readRect(value, room)
   if (stage) return stage
-  notes.push('The stage was missing or not valid, so it is back in the middle of the room.')
+  notes.push('The stage was missing or not valid, so it is back in the middle of the stadium.')
   return defaultStage(room)
 }
 

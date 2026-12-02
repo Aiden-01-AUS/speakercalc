@@ -28,15 +28,16 @@ const term = (v: number) => v.toFixed(2)
 
 /** What the model leaves out, so the reader knows what the numbers do and don't include. */
 const ASSUMPTIONS = [
-  'Open air (free field): walls, floor and ceiling do not reflect sound, and there is no reverb. Real rooms are usually a little louder at the back than this predicts.',
+  'Open air (free field): the stands, ground and any roof do not reflect sound, and there is no reverb or echo. Real venues are usually a little louder than this predicts, from reflections.',
+  'The stadium is treated as a rectangle, the size typed in.',
   'Each speaker is a point that sends sound equally in every direction. Coverage angles are stored but not used.',
   'Distances are 3D: across the floor plan and up from speaker to ear height. The loudness map is worked out at a seated ear height of 1.2 m.',
   'Distances under 1 m are treated as 1 m. A speaker at 0 W makes no sound.',
   'Levels from several speakers add as powers (the sounds arrive at slightly different times), not as perfectly in-step waves.',
-  'Each delay is lined up with the main speaker nearest that listener. One precedence offset is used for the whole room.',
+  'Each delay is lined up with the main speaker nearest that listener. One precedence offset is used for the whole stadium.',
   'Spots on the stage or within 3 m of its edge are not seats: coverage and best delays leave them out.',
   'Coverage is scored at the centre of each grid square in the audience area that is a seat, at a seated ear height of 1.2 m. Even means a spread of 6 dB or less, Fair up to 10 dB, Uneven more than 10 dB.',
-  `Best delay: for each delay speaker, the seats it covers are the grid spots (in the audience area, or the whole room if none is marked) where it is the loudest single speaker, at a seated ear height of 1.2 m. It is set for the covered seat that needs the most delay, so it is never heard before the main at any seat it covers. Arriving more than ${ECHO_LIMIT_MS} ms after the main is flagged as an echo risk.`,
+  `Best delay: for each delay speaker, the seats it covers are the grid spots (in the audience area, or the whole stadium if none is marked) where it is the loudest single speaker, at a seated ear height of 1.2 m. It is set for the covered seat that needs the most delay, so it is never heard before the main at any seat it covers. Arriving more than ${ECHO_LIMIT_MS} ms after the main is flagged as an echo risk.`,
   'Speaker figures come from the speaker library. The built-in Example Audio models are made up, not real products.',
 ]
 
@@ -54,7 +55,7 @@ export function WorkedSheet({ state, map = null, coverage = null, best = null }:
       <header>
         <h1>Speaker plan: worked sheet</h1>
         <p>
-          Printed {today}. Room {m(state.room.widthM)} wide × {m(state.room.lengthM)} long, stage from x {m(state.stage.x1)} to {m(state.stage.x2)} and y {m(state.stage.y1)} to{' '}
+          Printed {today}. Stadium {m(state.room.widthM)} wide × {m(state.room.lengthM)} long, stage from x {m(state.stage.x1)} to {m(state.stage.x2)} and y {m(state.stage.y1)} to{' '}
           {m(state.stage.y2)}. Air temperature{' '}
           {state.temperatureC.toFixed(1)} °C. Precedence offset {ms(state.offsetMs)}.
         </p>
@@ -72,7 +73,7 @@ export function WorkedSheet({ state, map = null, coverage = null, best = null }:
       </section>
 
       <section className="sheet-room">
-        <h2>Room</h2>
+        <h2>Stadium</h2>
         <RoomView state={{ ...state, selectedId: null }} dispatch={() => {}} map={map} coverage={coverage} best={best} />
         {map && <MapLegend map={map} pointerText="" />}
       </section>
@@ -199,7 +200,7 @@ export function WorkedSheet({ state, map = null, coverage = null, best = null }:
         <section>
           <h2>Best delay for each delay speaker</h2>
           <p>
-            One setting per delay speaker, worked out over {state.audienceArea ? 'the audience area' : 'the whole room'} at every {best.stepM} m, ear
+            One setting per delay speaker, worked out over {state.audienceArea ? 'the audience area' : 'the whole stadium'} at every {best.stepM} m, ear
             height 1.2 m. Speed of sound {speedOfSound(state.temperatureC).toFixed(2)} m/s, offset {ms(state.offsetMs)}.
           </p>
           {best.problem && <p>{best.problem}</p>}

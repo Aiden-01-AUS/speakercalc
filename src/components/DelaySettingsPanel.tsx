@@ -20,7 +20,7 @@ const at = (p: { x: number; y: number }) => `(${p.x.toFixed(2)}, ${p.y.toFixed(2
 /** The precedence offset, and the one delay to dial into each delay speaker. */
 export function DelaySettingsPanel({ state, best, dispatch }: Props) {
   const [offsetError, setOffsetError] = useState<string | null>(null)
-  const where = state.audienceArea ? 'the audience area' : 'the room'
+  const where = state.audienceArea ? 'the audience area' : 'the stadium'
 
   return (
     <section className="card delay-settings" aria-labelledby="delay-settings-heading">

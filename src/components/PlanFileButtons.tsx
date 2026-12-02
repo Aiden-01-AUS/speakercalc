@@ -17,7 +17,7 @@ export function PlanFileButtons({ state, dispatch, notify }: Props) {
   const hasWork = state.speakers.length > 0 || state.listeners.length > 0
 
   function newPlan() {
-    if (hasWork && !window.confirm('Start a new plan? The current room, speakers and listeners will be cleared.')) return
+    if (hasWork && !window.confirm('Start a new plan? The current stadium, speakers and listeners will be cleared.')) return
     // Keep any speaker models the user imported.
     dispatch({ type: 'loadPlan', state: { ...initialPlanState, models: state.models } })
     notify('Started a new plan.')

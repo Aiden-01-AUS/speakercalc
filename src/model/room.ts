@@ -3,11 +3,11 @@ import { DEFAULT_OFFSET_MS, DEFAULT_TEMPERATURE_C } from '../acoustics/acoustics
 import { clampToRoom, type Point, type RoomSize } from '../acoustics/geometry'
 import { parseSpeakerLibrary, type SpeakerModel } from './speakerLibrary'
 
-/** Room width when the app opens, in metres. */
-export const DEFAULT_ROOM_WIDTH_M = 80
+/** Stadium width when the app opens, in metres (the size of Accor Stadium). The code calls it the room. */
+export const DEFAULT_ROOM_WIDTH_M = 160
 
-/** Room length when the app opens, in metres. */
-export const DEFAULT_ROOM_LENGTH_M = 83
+/** Stadium length when the app opens, in metres. */
+export const DEFAULT_ROOM_LENGTH_M = 118
 
 /** Smallest room width or length allowed, in metres. */
 export const MIN_ROOM_M = 5

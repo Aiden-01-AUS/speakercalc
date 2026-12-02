@@ -115,14 +115,14 @@ function App() {
             <section className="card" aria-labelledby="selected-heading">
               <h2 id="selected-heading">Nothing selected</h2>
               <p className="hint">
-                Press <strong>Add speaker</strong> or <strong>Add listener</strong>, then drag it into place. Click anything in the room to
+                Press <strong>Add speaker</strong> or <strong>Add listener</strong>, then drag it into place. Click anything in the stadium to
                 change it.
               </p>
             </section>
           )}
           {items.length > 0 && (
             <section className="card" aria-labelledby="list-heading">
-              <h2 id="list-heading">In the room ({items.length})</h2>
+              <h2 id="list-heading">In the stadium ({items.length})</h2>
               <ul className="speaker-list">
                 {items.map((item) => (
                   <li key={item.id}>
@@ -150,7 +150,7 @@ function App() {
         <section className="card room-card" aria-labelledby="room-heading">
           <div className="room-head">
             <h2 id="room-heading">
-              <Ruler size={18} aria-hidden="true" /> Room
+              <Ruler size={18} aria-hidden="true" /> Stadium
             </h2>
             <div className="room-settings">
               <RoomSizeInputs room={state.room} dispatch={dispatch} />
@@ -185,7 +185,7 @@ function App() {
               pointerText={
                 pointer
                   ? `At ${pointer.x.toFixed(2)} m across, ${pointer.y.toFixed(2)} m along: ${pointerLevel === null ? 'no sound' : `${pointerLevel.toFixed(1)} dB`}`
-                  : 'Point at the room to read the level there.'
+                  : 'Point at the stadium to read the level there.'
               }
             />
           )}
@@ -199,7 +199,7 @@ function App() {
             <li>
               <span className="swatch listener" aria-hidden="true" /> Listener (circle)
             </li>
-            <li>Drag to move. Things stop at the walls.</li>
+            <li>Drag to move. Things stop at the edge of the stadium.</li>
           </ul>
         </section>
 

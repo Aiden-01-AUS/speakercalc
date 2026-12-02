@@ -114,7 +114,7 @@ export function RoomView({ state, dispatch, map = null, coverage = null, best = 
       className={`room${map ? ' with-map' : ''}`}
       viewBox={`${-margin} ${-margin} ${widthM + 2 * margin} ${lengthM + 2 * margin}`}
       role="group"
-      aria-label={`Room, ${widthM.toFixed(2)} m wide and ${lengthM.toFixed(2)} m long, stage from ${formatM(state.stage.x1)} to ${formatM(state.stage.x2)} across and ${formatM(state.stage.y1)} to ${formatM(state.stage.y2)} along`}
+      aria-label={`Stadium, ${widthM.toFixed(2)} m wide and ${lengthM.toFixed(2)} m long, stage from ${formatM(state.stage.x1)} to ${formatM(state.stage.x2)} across and ${formatM(state.stage.y1)} to ${formatM(state.stage.y2)} along`}
       onPointerMove={moveDrag}
       onPointerUp={endDrag}
       onPointerCancel={endDrag}

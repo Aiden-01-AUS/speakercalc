@@ -3,8 +3,8 @@
 ## What we are building
 
 A speaker placement calculator and simulator that runs in a web browser.
-The user places main and delay speakers in a room (80 m wide × 83 m long by
-default), adds listener positions, and the app works out the SPL at each
+The user places main and delay speakers in a stadium (160 m wide × 118 m
+long by default, the size of Accor Stadium), adds listener positions, and the app works out the SPL at each
 listener, the delay time for each delay speaker and the amplifier power
 needed. It also simulates what a person hears at different spots in the
 room. It is for audio crews planning events. They leave with a printed
@@ -119,6 +119,8 @@ here, propose it and wait for approval first (see "How we work").
 
 ## Assumptions and what is out of scope
 
+- **Naming:** the interface calls the space a **stadium**. The code still
+  calls it the room (`room`, `RoomView`, `resizeRoom`); keep those names.
 - The room is always a rectangle. Non-rectangular rooms are out of scope.
   If asked to build one, say it is out of scope and ask before going on.
 - **Height (agreed):** every speaker and listener has a height above the
