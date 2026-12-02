@@ -16,6 +16,7 @@ import {
   powerForLevelIncreaseW,
   speedOfSound,
   splAtDistanceDb,
+  wavefrontRadiusM,
 } from './acoustics'
 
 /**
@@ -290,5 +291,45 @@ describe('off-axis loss (coverage angles)', () => {
       coverageVerticalDeg: i.coverageVerticalDeg,
     })
     expect(Math.abs(lossDb - (edge!.expected.offAxisDb as number))).toBeLessThanOrEqual(tol.db)
+  })
+})
+
+describe('sound travelling out (wavefront)', () => {
+  const wavefront = data.cases.find((c) => c.id === 'wavefront')
+  // Display precision for metres (2 dp): there is no metres tolerance in hand-calculations.json.
+  const halfLastDigitM = 0.005
+  const base = { temperatureC: 20, speakerHeightM: 2.5, earHeightM: 1.2 }
+
+  it('reaches ears at the distance sound travels in that time, measured in 3D', () => {
+    for (const elapsedMs of [10, 50, 250]) {
+      const radiusM = wavefrontRadiusM({ ...base, elapsedMs })!
+      const straightLineM = distance3d({ x: 0, y: 0 }, base.speakerHeightM, { x: radiusM, y: 0 }, base.earHeightM)
+      expect(straightLineM).toBeCloseTo((speedOfSound(base.temperatureC) * elapsedMs) / 1000, 9)
+    }
+  })
+
+  it('has not started before 0 ms, nor reached ear height until it has come down that far', () => {
+    expect(wavefrontRadiusM({ ...base, elapsedMs: -1 })).toBeNull()
+    const downMs = ((base.speakerHeightM - base.earHeightM) / speedOfSound(base.temperatureC)) * 1000
+    expect(wavefrontRadiusM({ ...base, elapsedMs: downMs * 0.99 })).toBeNull()
+    expect(wavefrontRadiusM({ ...base, elapsedMs: downMs })).toBeCloseTo(0, 6)
+  })
+
+  it('travels further in warmer air', () => {
+    const cold = wavefrontRadiusM({ ...base, temperatureC: 0, elapsedMs: 100 })!
+    const warm = wavefrontRadiusM({ ...base, temperatureC: 30, elapsedMs: 100 })!
+    expect(warm).toBeGreaterThan(cold)
+  })
+
+  // Waits for the hand-worked case to be added to hand-calculations.json (id "wavefront").
+  it.skipIf(!wavefront)('matches the hand calculation (wavefront)', () => {
+    const i = wavefront!.inputs as Record<string, number>
+    const radiusM = wavefrontRadiusM({
+      elapsedMs: i.elapsedMs,
+      temperatureC: i.temperatureC,
+      speakerHeightM: i.speakerHeightM,
+      earHeightM: i.earHeightM,
+    })!
+    expect(Math.abs(radiusM - (wavefront!.expected.radiusM as number))).toBeLessThanOrEqual(halfLastDigitM)
   })
 })

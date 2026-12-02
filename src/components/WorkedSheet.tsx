@@ -1,3 +1,4 @@
+import { memo } from 'react'
 import { OFF_AXIS_FLOOR_DB, speedOfSound } from '../acoustics/acoustics'
 import { ECHO_LIMIT_MS, type BestDelays } from '../model/bestDelay'
 import { EVEN_SPREAD_DB, FAIR_SPREAD_DB, type Coverage } from '../model/coverage'
@@ -41,7 +42,7 @@ const ASSUMPTIONS = [
  * working (formula, then numbers, then answer). Hidden on screen; the print
  * stylesheet shows it instead of the app.
  */
-export function WorkedSheet({ state, map = null, coverage = null, best = null }: Props) {
+function Sheet({ state, map = null, coverage = null, best = null }: Props) {
   const c = speedOfSound(state.temperatureC)
   const today = new Date().toLocaleDateString('en-AU', { day: 'numeric', month: 'long', year: 'numeric' })
 
@@ -281,3 +282,6 @@ export function WorkedSheet({ state, map = null, coverage = null, best = null }:
     </article>
   )
 }
+
+/** Memoised, so it is only rebuilt when the plan or its results change (not on every frame of the sound animation). */
+export const WorkedSheet = memo(Sheet)

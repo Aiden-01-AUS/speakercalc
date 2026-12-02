@@ -105,6 +105,31 @@ export function arrivalGapMs(mainDistanceM: number, delayDistanceM: number, temp
   return ((mainDistanceM - delayDistanceM) / speedOfSound(temperatureC)) * 1000
 }
 
+export interface WavefrontInputs {
+  /** Time since the speaker started its sound, in ms. */
+  elapsedMs: number
+  temperatureC: number
+  /** Height of the speaker above the floor, in metres. */
+  speakerHeightM: number
+  /** Ear height the ring is drawn at, in metres. */
+  earHeightM: number
+}
+
+/**
+ * How far out across the floor plan a speaker's sound has reached at ear
+ * height, in metres, after a time. The sound has travelled c × t ÷ 1000
+ * in a straight (3D) line, so across the plan that is
+ * √((c × t ÷ 1000)² − (speaker height − ear height)²).
+ * Null before the sound starts or before it has come down (or up) to ear height.
+ */
+export function wavefrontRadiusM({ elapsedMs, temperatureC, speakerHeightM, earHeightM }: WavefrontInputs): number | null {
+  if (elapsedMs < 0) return null
+  const travelledM = (speedOfSound(temperatureC) * elapsedMs) / 1000
+  const heightGapM = speakerHeightM - earHeightM
+  const squared = travelledM * travelledM - heightGapM * heightGapM
+  return squared < 0 ? null : Math.sqrt(squared)
+}
+
 export interface PowerInputs {
   /** Level wanted at the listener, in dB SPL. */
   targetSplDb: number

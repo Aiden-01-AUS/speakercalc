@@ -1,10 +1,11 @@
-import { useRef, type Dispatch, type KeyboardEvent, type PointerEvent } from 'react'
+import { memo, useRef, type Dispatch, type KeyboardEvent, type PointerEvent } from 'react'
 import { distance, type Point } from '../acoustics/geometry'
 import type { BestDelays } from '../model/bestDelay'
 import type { Coverage } from '../model/coverage'
 import { bandIndex, type LevelMap } from '../model/levelMap'
 import { modelOf, rectCentre, rectSize, STAGE_CLEARANCE_M, STAGE_ID, type Listener, type PlacedSpeaker, type PlanState } from '../model/room'
 import type { PlanAction } from '../model/roomReducer'
+import type { SoundRing } from '../model/soundRings'
 import { warningsFor } from '../model/warnings'
 import { m } from './format'
 
@@ -17,6 +18,8 @@ interface Props {
   coverage?: Coverage | null
   /** Best delay settings: the seat each is set for is marked, and any echo seat. */
   best?: BestDelays | null
+  /** Sound travelling out from each speaker at one moment, drawn as rings. */
+  rings?: SoundRing[] | null
   /** Told where the pointer is in the room (metres), or null when it leaves. */
   onPointerAt?: (point: Point | null) => void
 }
@@ -57,7 +60,7 @@ type Drag =
  * runs down the screen but ours runs up from the front wall, so every y is
  * drawn at (length − y). That keeps y = 0 at the bottom.
  */
-export function RoomView({ state, dispatch, map = null, coverage = null, best = null, onPointerAt }: Props) {
+export function RoomView({ state, dispatch, map = null, coverage = null, best = null, rings = null, onPointerAt }: Props) {
   const { widthM, lengthM } = state.room
   const svgRef = useRef<SVGSVGElement>(null)
   const drag = useRef<Drag | null>(null)
@@ -176,21 +179,7 @@ export function RoomView({ state, dispatch, map = null, coverage = null, best = 
       </defs>
       {/* Floor and grid */}
       <rect className="floor" x={0} y={0} width={widthM} height={lengthM} />
-      {map && map.topDb !== null && (
-        <g className="level-map" aria-hidden="true" shapeRendering="crispEdges">
-          {map.levelsDb.map((level, i) => {
-            if (level === null) return null
-            const col = i % map.cols
-            const row = Math.floor(i / map.cols)
-            const x = col * map.stepM
-            const y = row * map.stepM
-            // Squares on the far walls are cut short so the map never spills outside the room.
-            const w = Math.min(map.stepM, widthM - x)
-            const h = Math.min(map.stepM, lengthM - y)
-            return <rect key={i} className={`band-${bandIndex(level, map.topDb as number)}`} x={x} y={svgY(y + h)} width={w} height={h} />
-          })}
-        </g>
-      )}
+      {map && <LevelMapLayer map={map} widthM={widthM} lengthM={lengthM} />}
       {gridXs.map((x) => (
         <line key={`gx${x}`} className="grid" x1={x} y1={0} x2={x} y2={lengthM} />
       ))}
@@ -368,6 +357,24 @@ export function RoomView({ state, dispatch, map = null, coverage = null, best = 
         />
       )}
 
+      {/* Sound travelling out: where each speaker's sound has reached ear height */}
+      {rings && (
+        <g className="sound-rings" aria-hidden="true" clipPath="url(#room-clip)">
+          {rings.map((ring) =>
+            ring.radiusM === null ? null : (
+              <circle
+                key={ring.speaker.id}
+                className={ring.speaker.role}
+                cx={ring.speaker.position.x}
+                cy={svgY(ring.speaker.position.y)}
+                r={ring.radiusM}
+                strokeOpacity={Math.max(0.3, 1 - ring.radiusM / Math.hypot(widthM, lengthM))}
+              />
+            ),
+          )}
+        </g>
+      )}
+
       {/* Speakers */}
       {state.speakers.map((s) => {
         const cx = s.position.x
@@ -470,6 +477,29 @@ export function RoomView({ state, dispatch, map = null, coverage = null, best = 
     </svg>
   )
 }
+
+/**
+ * The loudness map's coloured squares. Kept apart (and memoised) so the
+ * thousands of squares aren't redrawn while only other things change,
+ * e.g. on every frame of the sound animation.
+ */
+const LevelMapLayer = memo(function LevelMapLayer({ map, widthM, lengthM }: { map: LevelMap; widthM: number; lengthM: number }) {
+  const { topDb } = map
+  if (topDb === null) return null
+  return (
+    <g className="level-map" aria-hidden="true" shapeRendering="crispEdges">
+      {map.levelsDb.map((level, i) => {
+        if (level === null) return null
+        const x = (i % map.cols) * map.stepM
+        const y = Math.floor(i / map.cols) * map.stepM
+        // Squares on the far walls are cut short so the map never spills outside the room.
+        const w = Math.min(map.stepM, widthM - x)
+        const h = Math.min(map.stepM, lengthM - y)
+        return <rect key={i} className={`band-${bandIndex(level, topDb)}`} x={x} y={lengthM - (y + h)} width={w} height={h} />
+      })}
+    </g>
+  )
+})
 
 /**
  * Where a speaker's name and model labels go, in SVG units: beside its aim

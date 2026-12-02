@@ -1087,3 +1087,43 @@ details.listen-for ul {
 .results .levels .muted + .muted {
   display: block;
 }
+
+/* Sound travelling out: controls and rings */
+.sound-controls .sound-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.25rem;
+}
+
+.sound-controls input[type='range'] {
+  flex: 1 1 10rem;
+  min-width: 8rem;
+}
+
+.sound-time {
+  font-variant-numeric: tabular-nums;
+  font-size: 0.9rem;
+}
+
+.room .sound-rings circle {
+  fill: none;
+  stroke-width: 2.5px;
+  vector-effect: non-scaling-stroke;
+}
+
+.room .sound-rings .main {
+  stroke: var(--main-speaker);
+}
+
+.room .sound-rings .delay {
+  stroke: var(--delay-speaker);
+  stroke-dasharray: 6 4;
+}
+
+@media print {
+  .room .sound-rings {
+    display: none;
+  }
+}

@@ -7,6 +7,7 @@ import { coverageOf } from './model/coverage'
 import { levelMap, totalLevelAt } from './model/levelMap'
 import { initialPlanState, rectCentre, rectSize, STAGE_ID, temperatureProblem } from './model/room'
 import { planReducer } from './model/roomReducer'
+import { ringStarts, soundEndMs, soundRings } from './model/soundRings'
 import { CoveragePanel } from './components/CoveragePanel'
 import { DelaySettingsPanel } from './components/DelaySettingsPanel'
 import { HearItPanel } from './components/HearItPanel'
@@ -19,6 +20,7 @@ import { ResultsPanel } from './components/ResultsPanel'
 import { RoomKey } from './components/RoomKey'
 import { RoomSizeInputs } from './components/RoomSizeInputs'
 import { RoomView } from './components/RoomView'
+import { SoundControls } from './components/SoundControls'
 import { SpeakerLibraryPanel } from './components/SpeakerLibraryPanel'
 import { SpeakerPanel } from './components/SpeakerPanel'
 import { StagePanel } from './components/StagePanel'
@@ -40,6 +42,8 @@ function App() {
   const notify = (message: string, details: string[] = [], isProblem = false) => setNotice({ message, details, isProblem })
   const [showMap, setShowMap] = useState(false)
   const [pointer, setPointer] = useState<Point | null>(null)
+  // The moment the sound animation shows, in ms after the mains start; null when it is hidden.
+  const [soundTimeMs, setSoundTimeMs] = useState<number | null>(null)
 
   // Autosave every change.
   useEffect(() => savePlanLocally(state), [state])
@@ -57,6 +61,9 @@ function App() {
     [speakers, models, room, stage, audienceArea, temperatureC, offsetMs],
   )
   const pointerLevel = showMap && pointer ? totalLevelAt(state, pointer) : null
+  const starts = useMemo(() => ringStarts(state, best), [state, best])
+  const soundEnd = useMemo(() => soundEndMs(state, best), [state, best])
+  const rings = soundTimeMs === null ? null : soundRings(state, best, Math.min(soundTimeMs, soundEnd))
 
   const selectedSpeaker = speakers.find((s) => s.id === state.selectedId) ?? null
   const selectedListener = state.listeners.find((l) => l.id === state.selectedId) ?? null
@@ -152,7 +159,8 @@ function App() {
             <label className="map-toggle">
               <input type="checkbox" checked={showMap} onChange={(e) => setShowMap(e.target.checked)} /> Show loudness map
             </label>
-            <RoomView state={state} dispatch={dispatch} map={map} coverage={coverage} best={best} onPointerAt={setPointer} />
+            <SoundControls timeMs={soundTimeMs} setTimeMs={setSoundTimeMs} endMs={soundEnd} starts={starts} />
+            <RoomView state={state} dispatch={dispatch} map={map} coverage={coverage} best={best} rings={rings} onPointerAt={setPointer} />
             {map && (
               <MapLegend
                 map={map}
