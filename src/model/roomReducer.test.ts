@@ -11,7 +11,8 @@ function run(...actions: PlanAction[]): PlanState {
   return actions.reduce(planReducer, testPlan)
 }
 
-const add: PlanAction = { type: 'addSpeaker' }
+const addMain: PlanAction = { type: 'addSpeaker', role: 'main' }
+const addDelay: PlanAction = { type: 'addSpeaker', role: 'delay' }
 
 describe('room plan', () => {
   it('opens as an empty room of the default size', () => {
@@ -20,7 +21,7 @@ describe('room plan', () => {
   })
 
   it('puts four mains at the middle of the stage edges (front, back, left, right), then delays', () => {
-    const state = run(add, add, add, add, add)
+    const state = run(addMain, addMain, addMain, addMain, addDelay)
     expect(state.speakers.map((s) => [s.name, s.role])).toEqual([
       ['Main 1', 'main'],
       ['Main 2', 'main'],
@@ -38,6 +39,37 @@ describe('room plan', () => {
     ])
     // The delay starts halfway between the back of the stage and the back wall.
     expect(state.speakers[4].position).toEqual({ x: middle.x, y: (y2 + testPlan.room.lengthM) / 2 })
+  })
+
+  it('adds mains and delays in any order, each with its own numbering, model and starting spot', () => {
+    const state = run(addDelay, addMain, addDelay, addMain)
+    expect(state.speakers.map((s) => [s.name, s.role])).toEqual([
+      ['Delay 1', 'delay'],
+      ['Main 1', 'main'],
+      ['Delay 2', 'delay'],
+      ['Main 2', 'main'],
+    ])
+    const { y1, y2 } = testPlan.stage
+    const [delay1, main1, delay2, main2] = state.speakers
+    expect(main1.position.y).toBe(y1)
+    expect(main2.position.y).toBe(y2)
+    // Delays step 2 m apart however many mains came between them.
+    expect(delay2.position.y - delay1.position.y).toBeCloseTo(2, 9)
+    expect(delay1.modelId).toBe(run(addMain, addMain, addMain, addMain, addDelay).speakers[4].modelId)
+    expect(main1.modelId).toBe(run(addMain).speakers[0].modelId)
+  })
+
+  it('puts mains after the fourth along the front edge, 2 m apart, never on top of another speaker', () => {
+    const state = run(addMain, addMain, addMain, addMain, addMain, addMain, addMain)
+    const { x1, y1, x2 } = testPlan.stage
+    const middleX = (x1 + x2) / 2
+    expect(state.speakers.slice(4).map((s) => s.position)).toEqual([
+      { x: middleX - 2, y: y1 },
+      { x: middleX + 2, y: y1 },
+      { x: middleX - 4, y: y1 },
+    ])
+    const spots = state.speakers.map((s) => `${s.position.x},${s.position.y}`)
+    expect(new Set(spots).size).toBe(spots.length)
   })
 
   it('starts with a default-size stage in the middle of the room', () => {
@@ -61,7 +93,7 @@ describe('room plan', () => {
 
   it('carries speakers on the stage with it, and leaves the rest', () => {
     // Four mains on the stage edges, a delay out in the audience, a listener.
-    let state = run(add, add, add, add, add, { type: 'addListener' })
+    let state = run(addMain, addMain, addMain, addMain, addDelay, { type: 'addListener' })
     // A speaker in the middle of the stage, and one just off its front edge.
     const [inside, justOff] = [state.speakers[0].id, state.speakers[1].id]
     state = planReducer(state, { type: 'moveItem', id: inside, position: { x: 10, y: 20 } })
@@ -81,7 +113,7 @@ describe('room plan', () => {
   })
 
   it('keeps edge speakers at the same place on the edge when the stage is resized', () => {
-    const state = run(add, add, add, add)
+    const state = run(addMain, addMain, addMain, addMain)
     // Drag the back-right corner out to make the stage twice as wide and twice as deep.
     const { x1, y1, x2, y2 } = state.stage
     const bigger = planReducer(state, { type: 'setStage', stage: { x1, y1, x2: x1 + 2 * (x2 - x1), y2: y1 + 2 * (y2 - y1) } })
@@ -96,7 +128,7 @@ describe('room plan', () => {
   })
 
   it('points new speakers away from the middle of the stage, level', () => {
-    const state = run(add, add, add, add, add)
+    const state = run(addMain, addMain, addMain, addMain, addDelay)
     const centre = { x: (testPlan.stage.x1 + testPlan.stage.x2) / 2, y: (testPlan.stage.y1 + testPlan.stage.y2) / 2 }
     for (const s of state.speakers) {
       expect(s.aimDeg).toBeCloseTo(bearingDeg(centre, s.position), 9)
@@ -107,7 +139,7 @@ describe('room plan', () => {
   })
 
   it('turns a speaker to any aim (kept between −180° and 180°) and tilts it within ±90°', () => {
-    const state = run(add)
+    const state = run(addMain)
     const id = state.speakers[0].id
     expect(planReducer(state, { type: 'setAim', id, aimDeg: 270 }).speakers[0].aimDeg).toBeCloseTo(-90, 9)
     expect(planReducer(state, { type: 'setAim', id, aimDeg: Number.NaN })).toBe(state)
@@ -129,17 +161,17 @@ describe('room plan', () => {
   })
 
   it('selects a speaker as soon as it is added', () => {
-    const state = run(add, add)
+    const state = run(addMain, addMain)
     expect(state.selectedId).toBe(state.speakers[1].id)
   })
 
   it('gives every speaker a different id', () => {
-    const state = run(add, add, add, add)
+    const state = run(addMain, addMain, addMain, addMain)
     expect(new Set(state.speakers.map((s) => s.id)).size).toBe(4)
   })
 
   it('moves a speaker, but never outside the room', () => {
-    const state = run(add)
+    const state = run(addMain)
     const id = state.speakers[0].id
     expect(planReducer(state, { type: 'moveItem', id, position: { x: 3.5, y: 12 } }).speakers[0].position).toEqual({
       x: 3.5,
@@ -152,7 +184,7 @@ describe('room plan', () => {
   })
 
   it('renames an automatic name when the role changes, but keeps a typed one', () => {
-    let state = run(add, add, add)
+    let state = run(addMain, addMain, addMain)
     const delay = state.speakers[2]
     state = planReducer(state, { type: 'setRole', id: delay.id, role: 'main' })
     expect(state.speakers[2]).toMatchObject({ role: 'main', name: 'Main 3' })
@@ -163,20 +195,20 @@ describe('room plan', () => {
   })
 
   it('ignores a blank name', () => {
-    const state = run(add)
+    const state = run(addMain)
     const renamed = planReducer(state, { type: 'renameItem', id: state.speakers[0].id, name: '   ' })
     expect(renamed.speakers[0].name).toBe('Main 1')
   })
 
   it('removes a speaker and clears the selection if it was selected', () => {
-    const state = run(add, add)
+    const state = run(addMain, addMain)
     const removed = planReducer(state, { type: 'removeItem', id: state.speakers[1].id })
     expect(removed.speakers.map((s) => s.name)).toEqual(['Main 1'])
     expect(removed.selectedId).toBeNull()
   })
 
   it('pulls speakers back inside when the room shrinks', () => {
-    let state = run(add, add, add, add, add)
+    let state = run(addMain, addMain, addMain, addMain, addDelay)
     state = planReducer(state, { type: 'resizeRoom', widthM: 12, lengthM: 15 })
     expect(state.room).toEqual({ widthM: 12, lengthM: 15 })
     for (const s of state.speakers) {
@@ -196,7 +228,7 @@ describe('room plan', () => {
   })
 
   it('refuses a room size outside 5 to 200 m', () => {
-    const state = run(add)
+    const state = run(addMain)
     expect(planReducer(state, { type: 'resizeRoom', widthM: 4, lengthM: 40 })).toBe(state)
     expect(planReducer(state, { type: 'resizeRoom', widthM: 20, lengthM: 201 })).toBe(state)
     expect(planReducer(state, { type: 'resizeRoom', widthM: Number.NaN, lengthM: 40 })).toBe(state)
@@ -207,7 +239,7 @@ describe('room plan', () => {
 
 describe('speaker models and power', () => {
   it('gives mains the loudest model and delays the smallest, at 1/10 of rated power', () => {
-    const state = run(add, add, add, add, add)
+    const state = run(addMain, addMain, addMain, addMain, addDelay)
     expect(state.speakers.map((s) => [s.modelId, s.powerW])).toEqual([
       ['example-15-two-way', 50],
       ['example-15-two-way', 50],
@@ -218,7 +250,7 @@ describe('speaker models and power', () => {
   })
 
   it('changes a speaker to another model in the library, but not to an unknown one', () => {
-    const state = run(add)
+    const state = run(addMain)
     const id = state.speakers[0].id
     expect(planReducer(state, { type: 'setModel', id, modelId: 'example-12-two-way' }).speakers[0].modelId).toBe(
       'example-12-two-way',
@@ -227,7 +259,7 @@ describe('speaker models and power', () => {
   })
 
   it('sets power, allows 0 W (off), and refuses negative or silly values', () => {
-    const state = run(add)
+    const state = run(addMain)
     const id = state.speakers[0].id
     expect(planReducer(state, { type: 'setPower', id, powerW: 120 }).speakers[0].powerW).toBe(120)
     expect(planReducer(state, { type: 'setPower', id, powerW: 0 }).speakers[0].powerW).toBe(0)
@@ -244,7 +276,7 @@ describe('speaker models and power', () => {
 
   it('does nothing when the library is empty', () => {
     const empty = { ...testPlan, models: [] }
-    expect(planReducer(empty, add)).toBe(empty)
+    expect(planReducer(empty, addMain)).toBe(empty)
   })
 })
 
@@ -271,7 +303,7 @@ describe('listeners and delay settings', () => {
   })
 
   it('keeps showing the last selected listener while a speaker is selected', () => {
-    let state = run(addListener, add)
+    let state = run(addListener, addMain)
     expect(state.selectedId).toBe(state.speakers[0].id)
     expect(state.activeListenerId).toBe(state.listeners[0].id)
     state = planReducer(state, { type: 'select', id: state.listeners[0].id })
@@ -298,13 +330,13 @@ describe('listeners and delay settings', () => {
 
 describe('heights', () => {
   it('starts speakers at 2.5 m and listeners at 1.2 m (seated ears)', () => {
-    const state = run(add, { type: 'addListener' })
+    const state = run(addMain, { type: 'addListener' })
     expect(state.speakers[0].heightM).toBe(2.5)
     expect(state.listeners[0].heightM).toBe(1.2)
   })
 
   it('sets a height between 0 and 20 m, and refuses others', () => {
-    const state = run(add)
+    const state = run(addMain)
     const id = state.speakers[0].id
     expect(planReducer(state, { type: 'setHeight', id, heightM: 4 }).speakers[0].heightM).toBe(4)
     expect(planReducer(state, { type: 'setHeight', id, heightM: -1 })).toBe(state)

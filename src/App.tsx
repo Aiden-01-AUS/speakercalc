@@ -71,8 +71,11 @@ function App() {
             <Speaker size={24} aria-hidden="true" /> Speaker Planner
           </h1>
           <div className="toolbar-actions">
-            <button type="button" className="primary" onClick={() => dispatch({ type: 'addSpeaker' })}>
-              <Plus size={18} aria-hidden="true" /> Add speaker
+            <button type="button" className="primary" onClick={() => dispatch({ type: 'addSpeaker', role: 'main' })}>
+              <Plus size={18} aria-hidden="true" /> Add main
+            </button>
+            <button type="button" className="primary" onClick={() => dispatch({ type: 'addSpeaker', role: 'delay' })}>
+              <Plus size={18} aria-hidden="true" /> Add delay
             </button>
             <button type="button" onClick={() => dispatch({ type: 'addListener' })}>
               <User size={18} aria-hidden="true" /> Add listener
@@ -114,7 +117,7 @@ function App() {
               <section className="card" aria-labelledby="selected-heading">
                 <h2 id="selected-heading">Nothing selected</h2>
                 <p className="hint">
-                  Press <strong>Add speaker</strong> or <strong>Add listener</strong>, then drag it into place. Click anything in the stadium to
+                  Press <strong>Add main</strong>, <strong>Add delay</strong> or <strong>Add listener</strong>, then drag it into place. Click anything in the stadium to
                   change it.
                 </p>
               </section>

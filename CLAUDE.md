@@ -58,9 +58,11 @@ check it with a calculator.
 - **Stage (agreed):** a rectangle in the room, 40 m × 40 m in the middle by
   default, with the audience all round it. The user can move and resize it.
   Spots on the stage or within 3 m of its edge are not seats: the coverage
-  score and best delay leave them out. New mains appear at the middle of a
-  stage edge (front, back, left, right), delays halfway between the stage
-  and the back wall. Speakers on the stage (inside it or on its edge) move
+  score and best delay leave them out. The user adds a main or a delay
+  (separate buttons, any number of each). Mains 1 to 4 appear at the middle
+  of a stage edge (front, back, left, right); later mains go along the
+  front edge, 2 m further out each time, left then right of the middle.
+  Delays appear halfway between the stage and the back wall. Speakers on the stage (inside it or on its edge) move
   with it, keeping their place on it when it is resized; everything else
   stays put. Plans saved before this (plan file version 1) keep a
   stage along the front wall, full width and 3 m deep.

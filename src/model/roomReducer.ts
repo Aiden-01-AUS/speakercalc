@@ -30,7 +30,7 @@ import { mergeLibrary, type SpeakerModel } from './speakerLibrary'
  */
 
 export type PlanAction =
-  | { type: 'addSpeaker' }
+  | { type: 'addSpeaker'; role: SpeakerRole }
   | { type: 'moveItem'; id: string; position: Point }
   | { type: 'setRole'; id: string; role: SpeakerRole }
   | { type: 'renameItem'; id: string; name: string }
@@ -51,10 +51,7 @@ export type PlanAction =
   | { type: 'setAim'; id: string; aimDeg: number }
   | { type: 'setTilt'; id: string; tiltDeg: number }
 
-/** How many main speakers "Add speaker" makes before it switches to delays: one per stage edge. */
-const MAINS_BEFORE_DELAYS = 4
-
-/** Gap between delay speakers or listeners added one after another, in metres, so they don't overlap. */
+/** Gap between speakers or listeners added one after another, in metres, so they don't overlap. */
 const STEP_APART_M = 2
 
 const ROLE_LABEL: Record<SpeakerRole, string> = { main: 'Main', delay: 'Delay' }
@@ -73,14 +70,18 @@ function startPosition(state: PlanState, role: SpeakerRole, mainsSoFar: number):
   const { x1, y1, x2, y2 } = state.stage
   const middleX = (x1 + x2) / 2
   if (role === 'main') {
-    // At the middle of a stage edge: front (nearest y = 0), back, left, right. Any more go mid-stage.
+    // At the middle of a stage edge: front (nearest y = 0), back, left, right.
     const byOrder = [
       { x: middleX, y: y1 },
       { x: middleX, y: y2 },
       { x: x1, y: (y1 + y2) / 2 },
       { x: x2, y: (y1 + y2) / 2 },
     ]
-    return byOrder[mainsSoFar] ?? { x: middleX, y: (y1 + y2) / 2 }
+    if (mainsSoFar < byOrder.length) return byOrder[mainsSoFar]
+    // Any more go along the front edge, 2 m further out each time, left then right of the middle.
+    const extra = mainsSoFar - byOrder.length
+    const sideM = (Math.floor(extra / 2) + 1) * STEP_APART_M * (extra % 2 === 0 ? -1 : 1)
+    return { x: Math.min(Math.max(middleX + sideM, x1), x2), y: y1 }
   }
   // Delays start halfway between the back of the stage and the back wall, stepped apart.
   const delaysSoFar = state.speakers.length - mainsSoFar
@@ -141,8 +142,8 @@ function updateItem<T extends PlacedSpeaker | Listener>(state: PlanState, id: st
 export function planReducer(state: PlanState, action: PlanAction): PlanState {
   switch (action.type) {
     case 'addSpeaker': {
+      const { role } = action
       const mainsSoFar = state.speakers.filter((s) => s.role === 'main').length
-      const role: SpeakerRole = mainsSoFar < MAINS_BEFORE_DELAYS ? 'main' : 'delay'
       const model = startingModel(state.models, role)
       if (!model) return state
       const position = startPosition(state, role, mainsSoFar)

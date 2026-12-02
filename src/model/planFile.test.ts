@@ -6,9 +6,9 @@ import { parsePlan, serializePlan } from './planFile'
 const run = (...actions: PlanAction[]): PlanState => actions.reduce(planReducer, initialPlanState)
 
 const plan = run(
-  { type: 'addSpeaker' },
-  { type: 'addSpeaker' },
-  { type: 'addSpeaker' },
+  { type: 'addSpeaker', role: 'main' },
+  { type: 'addSpeaker', role: 'main' },
+  { type: 'addSpeaker', role: 'main' },
   { type: 'addListener' },
   { type: 'setTemperature', temperatureC: 31 },
   { type: 'setOffset', offsetMs: 12 },
@@ -28,7 +28,7 @@ describe('saving and loading a plan', () => {
 
   it('carries on numbering after the loaded ids, so new things never clash', () => {
     const { state } = parsePlan(serializePlan(plan))
-    const next = planReducer(state!, { type: 'addSpeaker' })
+    const next = planReducer(state!, { type: 'addSpeaker', role: 'main' })
     const ids = [...next.speakers, ...next.listeners].map((i) => i.id)
     expect(new Set(ids).size).toBe(ids.length)
   })

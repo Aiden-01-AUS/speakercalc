@@ -345,7 +345,7 @@ export function RoomView({ state, dispatch, map = null, coverage = null, best = 
       {/* A hint in the middle of an empty room */}
       {state.speakers.length === 0 && state.listeners.length === 0 && (
         <text className="label faint" x={widthM / 2} y={lengthM / 2} fontSize={font} textAnchor="middle">
-          Press “Add speaker” to start
+          Press “Add main” to start
         </text>
       )}
 
