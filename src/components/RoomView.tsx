@@ -1,9 +1,10 @@
 import { memo, useRef, type Dispatch, type KeyboardEvent, type PointerEvent } from 'react'
 import { RotateCw } from 'lucide-react'
-import { bearingDeg, distance, rectCentre, rectSize, wrapDeg, type Point } from '../acoustics/geometry'
+import { bearingDeg, rectCentre, rectSize, wrapDeg, type Point } from '../acoustics/geometry'
 import type { BestDelays } from '../model/bestDelay'
 import type { Coverage } from '../model/coverage'
 import { bandIndex, type LevelMap } from '../model/levelMap'
+import { levelsAtListener } from '../model/results'
 import { modelOf, type Listener, type PlacedSpeaker, type PlanState } from '../model/room'
 import type { PlanAction } from '../model/roomReducer'
 import { snapStageCentre, snapToGrid } from '../model/snap'
@@ -226,6 +227,7 @@ export function RoomView({ state, dispatch, map = null, coverage = null, best = 
   }
 
   const activeListener = state.listeners.find((l) => l.id === state.activeListenerId) ?? null
+  const listenerRows = activeListener ? levelsAtListener(state, activeListener).rows : null
   const gridXs = range(step, widthM, step)
   const gridYs = range(step, lengthM, step)
   const marker = 0.9 * unit
@@ -386,12 +388,13 @@ export function RoomView({ state, dispatch, map = null, coverage = null, best = 
         })
       })}
 
-      {/* Lines from the listener being shown to each speaker, with the distance */}
-      {activeListener &&
-        state.speakers.map((s) => {
+      {/* Lines from the listener being shown to each speaker, with the 3D distance (the same one the Results panel uses) */}
+      {listenerRows &&
+        activeListener &&
+        state.speakers.map((s, i) => {
           const a = { x: s.position.x, y: svgY(s.position.y) }
           const b = { x: activeListener.position.x, y: svgY(activeListener.position.y) }
-          const metres = distance(s.position, activeListener.position)
+          const metres = listenerRows[i].distanceM
           return (
             <g key={`line-${s.id}`} className="sightline" aria-hidden="true">
               <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} />
