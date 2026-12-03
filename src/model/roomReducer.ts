@@ -320,13 +320,15 @@ export function planReducer(state: PlanState, action: PlanAction): PlanState {
     case 'resizeRoom': {
       if (roomSizeProblem(action.widthM, action.lengthM) !== null) return state
       const room = { widthM: action.widthM, lengthM: action.lengthM }
-      // A smaller room pulls anything that is now outside back to the nearest wall.
-      const speakers = state.speakers.map((s) => ({ ...s, position: clampToRoom(s.position, room) }))
-      const listeners = state.listeners.map((l) => ({ ...l, position: clampToRoom(l.position, room) }))
-      const audienceArea = state.audienceArea && fitRect(state.audienceArea, room)
       // A stage squeezed to a sliver by the new walls starts again in the middle.
       const stage = fitStage(state.stage, room) ?? defaultStage(room)
-      return withStage({ ...state, room, speakers, listeners, audienceArea }, stage)
+      // Speakers on the stage follow it first, from where they were, so one on an edge against a wall stays on that edge.
+      const followed = withStage(state, stage)
+      // Then a smaller room pulls anything that is now outside back to the nearest wall.
+      const speakers = followed.speakers.map((s) => ({ ...s, position: clampToRoom(s.position, room) }))
+      const listeners = state.listeners.map((l) => ({ ...l, position: clampToRoom(l.position, room) }))
+      const audienceArea = state.audienceArea && fitRect(state.audienceArea, room)
+      return { ...followed, room, speakers, listeners, audienceArea }
     }
   }
 }

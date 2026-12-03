@@ -279,6 +279,19 @@ describe('room plan', () => {
     expect(state.speakers[4].position).toEqual({ x: 10, y: 15 })
   })
 
+  it('keeps a speaker on the stage edge against a wall on that edge when the room gets narrower', () => {
+    // A stage against the right wall, with a main on its right edge (the wall).
+    const { widthM, lengthM } = testRoom
+    let state = planReducer(testPlan, { type: 'setStage', stage: rectStage({ x1: widthM - 8, y1: 17, x2: widthM, y2: 23 }) })
+    state = [addMain, addMain, addMain, addMain].reduce(planReducer, state)
+    const right = state.speakers[3]
+    expect(right.position.x).toBe(widthM)
+    const narrower = planReducer(state, { type: 'resizeRoom', widthM: widthM - 2, lengthM })
+    const moved = narrower.speakers[3].position
+    expect(moved.x).toBeCloseTo(stageBounds(narrower.stage).x2, 9)
+    expect(moved.y).toBeCloseTo(right.position.y, 9)
+  })
+
   it('squeezes the stage with the room, or starts it again in the middle if nothing is left', () => {
     // The stage (x 6–14, y 17–23) is cut by the new back wall at 20 m.
     expect(stageBounds(planReducer(testPlan, { type: 'resizeRoom', widthM: 20, lengthM: 20 }).stage)).toEqual({ x1: 6, y1: 17, x2: 14, y2: 20 })
