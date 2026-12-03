@@ -194,7 +194,7 @@ function App() {
               />
               {view === '3d' ? (
                 <Suspense fallback={<p className="hint">Loading the 3D view…</p>}>
-                  <StadiumScene state={state} dispatch={dispatch} map={map} coverage={coverage} rings={rings} onPointerAt={setPointer} />
+                  <StadiumScene state={state} dispatch={dispatch} map={map} coverage={coverage} rings={rings} onPointerAt={setPointer} snapStepM={snapOn ? snapStepM : null} />
                 </Suspense>
               ) : (
                 <RoomView state={state} dispatch={dispatch} map={map} coverage={coverage} best={best} rings={rings} snapStepM={snapOn ? snapStepM : null} onPointerAt={setPointer} />

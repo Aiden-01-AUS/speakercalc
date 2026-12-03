@@ -8,6 +8,7 @@ import { bandIndex, type LevelMap } from '../../model/levelMap'
 import { DEFAULT_EAR_HEIGHT_M, modelOf, type PlanState } from '../../model/room'
 import type { PlanAction } from '../../model/roomReducer'
 import type { SoundRing } from '../../model/soundRings'
+import { snapToGrid } from '../../model/snap'
 import { STAGE_CLEARANCE_M, STAGE_ID, stageLabelPoint } from '../../model/stage'
 import { warningsFor } from '../../model/warnings'
 import { gridStepM } from '../RoomView'
@@ -32,10 +33,22 @@ interface Props {
   rings: SoundRing[] | null
   /** Told where the pointer is on the floor (metres), or null when it is off the floor. */
   onPointerAt?: (point: Point | null) => void
+  /** Snap dragged speakers and listeners to a grid this many metres apart; null for no snapping. */
+  snapStepM?: number | null
+}
+
+/** A speaker or listener being dragged: which one, the height it is dragged at, and where on it it was grabbed (plan metres). */
+interface ItemDrag {
+  id: string
+  heightM: number
+  grabOffset: Point
 }
 
 /** How thick the stage is drawn, in metres. Only for looks: stage height isn't modelled, and heights are from the floor. */
 const STAGE_SLAB_M = 0.6
+
+/** A speaker or listener counts as under the pointer from this many pixels away. */
+const PICK_SLOP_PX = 14
 
 /** A press that moves less than this many pixels before letting go is a click, not a camera drag. */
 const CLICK_SLOP_PX = 5
@@ -68,15 +81,17 @@ interface World {
 
 /**
  * The stadium in 3D: drag to orbit, right-drag or Shift-drag to pan, scroll
- * or pinch to zoom. Click a speaker, listener or the stage to select it.
+ * or pinch to zoom. Click a speaker, listener or the stage to select it,
+ * and drag a speaker or listener across the floor to move it.
  * Everything shown comes from the plan and from src/model, the same as the
  * flat plan, so the two always agree.
  */
-export default function StadiumScene({ state, dispatch, map, coverage, rings, onPointerAt }: Props) {
+export default function StadiumScene({ state, dispatch, map, coverage, rings, onPointerAt, snapStepM = null }: Props) {
   const hostRef = useRef<HTMLDivElement>(null)
   const labelRef = useRef<HTMLDivElement>(null)
   const worldRef = useRef<World | null>(null)
   const pressRef = useRef<{ x: number; y: number } | null>(null)
+  const dragRef = useRef<ItemDrag | null>(null)
   const [theme, setTheme] = useState(0)
   const { room } = state
 
@@ -340,22 +355,37 @@ export default function StadiumScene({ state, dispatch, map, coverage, rings, on
     w.render()
   }, [rings, room, theme])
 
-  /** The first selectable thing under the pointer, by its id, or null. */
+  /**
+   * What is under the pointer, by its id, or null. Speakers and listeners
+   * come first, and count from up to PICK_SLOP_PX away on screen, as they
+   * can be only a few pixels across when the camera is far back; then the
+   * stage.
+   */
   function pick(e: PointerEvent): string | null {
     const w = worldRef.current
     if (!w) return null
     const ray = pointerRay(w, e)
-    const pickable = [w.layers.items.group, w.layers.stage.group].flatMap((g) => g.children.filter((o) => o.userData.id !== undefined))
-    const hit = ray.intersectObjects(pickable, false)[0]
-    return (hit?.object.userData.id as string | undefined) ?? null
+    const hitIn = (group: THREE.Group) => {
+      const pickable = group.children.filter((o) => o.userData.id !== undefined)
+      return (ray.intersectObjects(pickable, false)[0]?.object.userData.id as string | undefined) ?? null
+    }
+    const rect = w.renderer.domElement.getBoundingClientRect()
+    const onScreen = new THREE.Vector3()
+    let nearest: { id: string; px: number } | null = null
+    for (const item of [...state.speakers, ...state.listeners]) {
+      onScreen.set(...toScene(item.position, item.heightM)).project(w.camera)
+      if (onScreen.z > 1) continue
+      const px = Math.hypot(rect.left + ((onScreen.x + 1) / 2) * rect.width - e.clientX, rect.top + ((1 - onScreen.y) / 2) * rect.height - e.clientY)
+      if (px <= PICK_SLOP_PX && (!nearest || px < nearest.px)) nearest = { id: item.id, px }
+    }
+    return hitIn(w.layers.items.group) ?? nearest?.id ?? hitIn(w.layers.stage.group)
   }
 
   /** The floor spot under the pointer, if it is on the floor. */
   function floorAt(e: PointerEvent): Point | null {
     const w = worldRef.current
     if (!w) return null
-    const { origin, direction } = pointerRay(w, e).ray
-    const p = rayToPlan(origin.toArray(), direction.toArray(), 0)
+    const p = rayToPlan(...rayParts(w, e), 0)
     return p && p.x >= 0 && p.x <= room.widthM && p.y >= 0 && p.y <= room.lengthM ? p : null
   }
 
@@ -364,17 +394,52 @@ export default function StadiumScene({ state, dispatch, map, coverage, rings, on
       <div
         ref={hostRef}
         className="scene-host"
+        onPointerDownCapture={(e) => {
+          // Runs before the camera controls see the press, so grabbing a speaker or listener moves it instead of the view.
+          const w = worldRef.current
+          if (!w || e.target !== w.renderer.domElement || e.button !== 0) return
+          const id = pick(e)
+          const item = [...state.speakers, ...state.listeners].find((i) => i.id === id)
+          if (!item) return
+          const at = rayToPlan(...rayParts(w, e), item.heightM)
+          if (!at) return
+          w.controls.enabled = false
+          w.renderer.domElement.setPointerCapture(e.pointerId)
+          dragRef.current = { id: item.id, heightM: item.heightM, grabOffset: { x: item.position.x - at.x, y: item.position.y - at.y } }
+          dispatch({ type: 'select', id: item.id })
+        }}
         onPointerDown={(e) => {
           pressRef.current = { x: e.clientX, y: e.clientY }
         }}
         onPointerUp={(e) => {
           const press = pressRef.current
           pressRef.current = null
+          if (dragRef.current) {
+            // A drag ends here; it already selected what it moved.
+            dragRef.current = null
+            if (worldRef.current) worldRef.current.controls.enabled = true
+            return
+          }
           // A click on the scene (not a camera drag, not a button) selects what is under it, or nothing.
           const onScene = e.target === worldRef.current?.renderer.domElement
           if (onScene && press && Math.hypot(e.clientX - press.x, e.clientY - press.y) < CLICK_SLOP_PX) dispatch({ type: 'select', id: pick(e) })
         }}
-        onPointerMove={(e) => onPointerAt?.(floorAt(e))}
+        onPointerMove={(e) => {
+          onPointerAt?.(floorAt(e))
+          const d = dragRef.current
+          const w = worldRef.current
+          if (!d || !w) return
+          // Along the level of the thing being dragged, so it stays under the pointer; Alt places it freely.
+          const at = rayToPlan(...rayParts(w, e), d.heightM)
+          if (!at) return
+          const wanted = { x: at.x + d.grabOffset.x, y: at.y + d.grabOffset.y }
+          const position = snapStepM === null || e.altKey ? wanted : snapToGrid(wanted, snapStepM, room, state.stage)
+          dispatch({ type: 'moveItem', id: d.id, position })
+        }}
+        onPointerCancel={() => {
+          dragRef.current = null
+          if (worldRef.current) worldRef.current.controls.enabled = true
+        }}
         onPointerLeave={() => onPointerAt?.(null)}
       >
         <div ref={labelRef} className="scene-labels" aria-hidden="true" />
@@ -388,7 +453,7 @@ export default function StadiumScene({ state, dispatch, map, coverage, rings, on
         </div>
       </div>
       <p className="hint">
-        Drag to turn the view, right-drag or Shift-drag to slide it, and scroll or pinch to zoom. Click a speaker, listener or the stage to select it.
+        Drag to turn the view, right-drag or Shift-drag to slide it, and scroll or pinch to zoom. Click a speaker, listener or the stage to select it, and drag a speaker or listener to move it (onto the grid with snapping on; hold Alt to place it freely).
         The stage is drawn {STAGE_SLAB_M} m thick only so it shows up; heights are measured from the floor.
       </p>
     </div>
@@ -534,6 +599,12 @@ function mapMesh(map: LevelMap, widthM: number, lengthM: number, topDb: number, 
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
   geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
   return new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }))
+}
+
+/** The camera ray through the pointer, as a start point and a direction in scene coordinates. */
+function rayParts(w: World, e: PointerEvent): [Vec3, Vec3] {
+  const { origin, direction } = pointerRay(w, e).ray
+  return [origin.toArray(), direction.toArray()]
 }
 
 /** A ray from the camera through the pointer. */
