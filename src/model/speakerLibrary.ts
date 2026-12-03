@@ -103,7 +103,8 @@ export function parseSpeakerLibrary(text: string): LibraryImport {
       else if (typeof value !== 'number' || !Number.isFinite(value)) reasons.push(`${key} must be a number`)
       else if (value < min || value > max) reasons.push(`${key} is ${value} ${unit}, outside ${min} to ${max} ${unit}`)
     }
-    if (typeof entry.id === 'string' && seenIds.has(entry.id)) {
+    // Ids are stored trimmed, so "x" and "x " are the same id.
+    if (typeof entry.id === 'string' && seenIds.has(entry.id.trim())) {
       reasons.push(`uses the id "${entry.id}", which an earlier speaker in the file already uses`)
     }
 
@@ -111,7 +112,7 @@ export function parseSpeakerLibrary(text: string): LibraryImport {
       skipped.push({ label, reasons })
       return
     }
-    seenIds.add(entry.id as string)
+    seenIds.add((entry.id as string).trim())
     models.push({
       id: (entry.id as string).trim(),
       manufacturer: (entry.manufacturer as string).trim(),

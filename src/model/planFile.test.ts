@@ -49,6 +49,14 @@ describe('saving and loading a plan', () => {
     expect(notes[0]).toMatch(/Main 1 was skipped: its speaker model/)
   })
 
+  it('finds a speaker model whose id has spaces at the ends, as the library stores ids trimmed', () => {
+    const data = saved()
+    data.speakers[0].modelId = ` ${data.speakers[0].modelId} `
+    const { state, notes } = parsePlan(JSON.stringify(data))
+    expect(notes).toEqual([])
+    expect(state!.speakers[0].modelId).toBe(plan.speakers[0].modelId)
+  })
+
   it('fills in a missing height (plans saved before heights existed)', () => {
     const data = saved()
     delete data.speakers[0].heightM

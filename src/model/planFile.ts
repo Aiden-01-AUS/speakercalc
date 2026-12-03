@@ -90,7 +90,8 @@ export function parsePlan(text: string): PlanLoad {
       notes.push(`${label} was skipped: its role must be "main" or "delay".`)
       continue
     }
-    if (typeof s.modelId !== 'string' || !modelIds.has(s.modelId)) {
+    // Library ids are stored trimmed, so the speaker's model id is matched trimmed too.
+    if (typeof s.modelId !== 'string' || !modelIds.has(s.modelId.trim())) {
       notes.push(`${label} was skipped: its speaker model is not in the plan's library.`)
       continue
     }
@@ -103,7 +104,7 @@ export function parsePlan(text: string): PlanLoad {
       id: s.id as string,
       name: s.name as string,
       role: s.role,
-      modelId: s.modelId,
+      modelId: s.modelId.trim(),
       powerW: s.powerW,
       position: placed(s.position as Point, room, label, notes),
       heightM: heightOf(s.heightM, DEFAULT_SPEAKER_HEIGHT_M, label, notes),

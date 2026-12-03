@@ -60,6 +60,12 @@ describe('parseSpeakerLibrary', () => {
     expect(result.skipped[0].reasons[0]).toMatch(/same|already uses/)
   })
 
+  it('counts ids that differ only by spaces at the ends as the same id', () => {
+    const result = parseSpeakerLibrary(fileWith(good, { ...good, id: ` ${good.id} `, model: 'Copy' }))
+    expect(result.models).toHaveLength(1)
+    expect(result.skipped).toHaveLength(1)
+  })
+
   it('gives a whole-file message for broken JSON, a missing list or an empty list', () => {
     expect(parseSpeakerLibrary('{ not json').problem).toMatch(/not valid JSON/)
     expect(parseSpeakerLibrary('{"things": []}').problem).toMatch(/"speakers" list/)
