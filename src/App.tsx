@@ -109,8 +109,9 @@ function App() {
               <p>{notice.message}</p>
               {notice.details.length > 0 && (
                 <ul>
-                  {notice.details.map((d) => (
-                    <li key={d}>{d}</li>
+                  {notice.details.map((d, i) => (
+                    // Two notes can read the same (two speakers with one name), so the place in the list is the key.
+                    <li key={i}>{d}</li>
                   ))}
                 </ul>
               )}
