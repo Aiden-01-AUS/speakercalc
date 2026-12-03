@@ -6,7 +6,7 @@ import type { Coverage } from '../model/coverage'
 import { bandIndex, type LevelMap } from '../model/levelMap'
 import { modelOf, type Listener, type PlacedSpeaker, type PlanState } from '../model/room'
 import type { PlanAction } from '../model/roomReducer'
-import { snapToGrid } from '../model/snap'
+import { snapStageCentre, snapToGrid } from '../model/snap'
 import type { SoundRing } from '../model/soundRings'
 import { rotateStage, STAGE_CLEARANCE_M, STAGE_ID, stageBounds, stageLabelPoint, type Stage } from '../model/stage'
 import { warningsFor } from '../model/warnings'
@@ -158,7 +158,10 @@ export function RoomView({ state, dispatch, map = null, coverage = null, best = 
       // Alt places it freely, just for this drag.
       dispatch({ type: 'moveItem', id: d.id, position: snapped({ x: at.x + d.grabOffset.x, y: at.y + d.grabOffset.y }, e.altKey) })
     } else if (d.kind === 'stage') {
-      dispatch({ type: 'placeStage', centre: { x: at.x + d.grabOffset.x, y: at.y + d.grabOffset.y }, widthM: d.widthM, depthM: d.depthM })
+      // With snapping on, the front-left corner of the rectangle round the stage lands on the grid (Alt for free).
+      const wanted = { x: at.x + d.grabOffset.x, y: at.y + d.grabOffset.y }
+      const centre = snapStepM === null || e.altKey ? wanted : snapStageCentre(wanted, d.widthM, d.depthM, snapStepM, state.room)
+      dispatch({ type: 'placeStage', centre, widthM: d.widthM, depthM: d.depthM })
     } else if (d.kind === 'corner') {
       dispatch({ type: 'moveStageCorner', index: d.index, point: snapped(at, e.altKey) })
     } else {
@@ -178,13 +181,17 @@ export function RoomView({ state, dispatch, map = null, coverage = null, best = 
     drag.current = null
   }
 
+  /** Arrow keys move the stage: one grid square at a time with snapping on (landing on the grid), else 0.1 m (1 m with Shift). */
   function onStageKey(e: KeyboardEvent) {
-    const move = arrowMove(e)
+    const move = arrowMove(e, snapStepM)
     if (!move) return
     e.preventDefault()
     const bounds = stageBounds(state.stage)
+    const size = rectSize(bounds)
     const centre = rectCentre(bounds)
-    dispatch({ type: 'placeStage', centre: { x: centre.x + move.x, y: centre.y + move.y }, ...rectSize(bounds) })
+    const wanted = { x: centre.x + move.x, y: centre.y + move.y }
+    const placed = snapStepM === null ? wanted : snapStageCentre(wanted, size.widthM, size.depthM, snapStepM, state.room)
+    dispatch({ type: 'placeStage', centre: placed, ...size })
   }
 
   /** Arrow keys move a stage corner (a grid square at a time with snapping on); Delete removes it. */

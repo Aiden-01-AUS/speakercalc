@@ -70,7 +70,7 @@ export function StagePanel({ stage, dispatch }: Props) {
         </ol>
       </details>
       <p className="hint">
-        In the stadium, drag the stage to move it. Drag the round handle behind it to turn it (15° steps with snapping on). Drag a corner square to reshape it, or press a + on an edge to add a corner there; select a corner
+        In the stadium, drag the stage to move it (with snapping on, its front-left corner lands on the grid; hold Alt to place it freely). Drag the round handle behind it to turn it (15° steps with snapping on). Drag a corner square to reshape it, or press a + on an edge to add a corner there; select a corner
         and press Delete to remove it. Edges cannot cross. Arrow keys move the stage or a corner 0.1 m (1 m with Shift, or one grid square with
         snapping on). Speakers on the stage or its edge move with it. Spots on the stage or within {STAGE_CLEARANCE_M} m of it are not seats (shaded
         band).

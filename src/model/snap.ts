@@ -33,3 +33,17 @@ export function snapToGrid(point: Point, stepM: number, room: RoomSize, stage: S
     room,
   )
 }
+
+/**
+ * Where to put the stage's centre so the front-left corner of the
+ * rectangle round it lands on the nearest grid corner, given where the
+ * user is dragging the centre to. Its edges then sit on grid lines
+ * whatever its size. A wall counts too, so a stage dragged against the
+ * back or right wall sits flush with it. The stage's own lines don't
+ * count. Sizes and positions in metres.
+ */
+export function snapStageCentre(centre: Point, widthM: number, depthM: number, stepM: number, room: RoomSize): Point {
+  const x1 = snapAxis(centre.x - widthM / 2, stepM, [0, room.widthM - widthM])
+  const y1 = snapAxis(centre.y - depthM / 2, stepM, [0, room.lengthM - depthM])
+  return { x: x1 + widthM / 2, y: y1 + depthM / 2 }
+}

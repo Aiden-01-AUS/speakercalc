@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { placeStage, stageBounds } from './stage'
 import { rectCentre } from '../acoustics/geometry'
-import { snapToGrid } from './snap'
+import { snapStageCentre, snapToGrid } from './snap'
 
 /** A 20.5 m × 40 m room (not a whole number of steps wide) with a stage off the grid. */
 const room = { widthM: 20.5, lengthM: 40 }
@@ -28,5 +28,26 @@ describe('snap to grid', () => {
     expect(snapToGrid({ x: 20.4, y: 39.8 }, 1, room, stage)).toEqual({ x: room.widthM, y: room.lengthM })
     expect(snapToGrid({ x: 19.2, y: 1 }, 10, room, stage).x).toBeLessThanOrEqual(room.widthM)
     expect(snapToGrid({ x: -3, y: 50 }, 5, room, stage)).toEqual({ x: 0, y: room.lengthM })
+  })
+})
+
+describe('snapping the stage', () => {
+  // An odd-sized stage (7.3 m × 5.5 m), so its centre is never on the grid when its corner is.
+  const [widthM, depthM] = [7.3, 5.5]
+  const box = (centre: { x: number; y: number }) => stageBounds(placeStage(room, centre, widthM, depthM))
+
+  it('puts the front-left corner of the rectangle round it on the nearest grid corner', () => {
+    for (const stepM of [1, 2, 5]) {
+      const b = box(snapStageCentre({ x: 9.37, y: 18.81 }, widthM, depthM, stepM, room))
+      expect(b.x1 / stepM).toBeCloseTo(Math.round(b.x1 / stepM), 9)
+      expect(b.y1 / stepM).toBeCloseTo(Math.round(b.y1 / stepM), 9)
+      expect(b.x2 - b.x1).toBeCloseTo(widthM, 9)
+    }
+  })
+
+  it('sits flush with the back or right wall when dragged against it', () => {
+    const b = box(snapStageCentre({ x: room.widthM - widthM / 2 - 0.05, y: room.lengthM - depthM / 2 - 0.1 }, widthM, depthM, 1, room))
+    expect(b.x2).toBeCloseTo(room.widthM, 9)
+    expect(b.y2).toBeCloseTo(room.lengthM, 9)
   })
 })
