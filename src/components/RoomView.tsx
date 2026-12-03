@@ -1,5 +1,6 @@
 import { memo, useRef, type Dispatch, type KeyboardEvent, type PointerEvent } from 'react'
-import { distance, rectCentre, rectSize, type Point } from '../acoustics/geometry'
+import { RotateCw } from 'lucide-react'
+import { bearingDeg, distance, rectCentre, rectSize, wrapDeg, type Point } from '../acoustics/geometry'
 import type { BestDelays } from '../model/bestDelay'
 import type { Coverage } from '../model/coverage'
 import { bandIndex, type LevelMap } from '../model/levelMap'
@@ -7,7 +8,7 @@ import { modelOf, type Listener, type PlacedSpeaker, type PlanState } from '../m
 import type { PlanAction } from '../model/roomReducer'
 import { snapToGrid } from '../model/snap'
 import type { SoundRing } from '../model/soundRings'
-import { STAGE_CLEARANCE_M, STAGE_ID, stageBounds, stageLabelPoint, type Stage } from '../model/stage'
+import { rotateStage, STAGE_CLEARANCE_M, STAGE_ID, stageBounds, stageLabelPoint, type Stage } from '../model/stage'
 import { warningsFor } from '../model/warnings'
 import { m } from './format'
 
@@ -51,11 +52,19 @@ function arrowMove(e: KeyboardEvent, stepM: number | null = null): Point | null 
   return moves[e.key] ?? null
 }
 
-/** What is being dragged: a speaker or listener, the whole stage, or one stage corner. */
+/** With snapping on, the stage turns in steps of this many degrees. */
+const TURN_SNAP_DEG = 15
+
+/**
+ * What is being dragged: a speaker or listener, the whole stage, one stage
+ * corner, or the turn handle. A turn keeps one centre for the whole drag
+ * and remembers how far it has turned the stage so far, in degrees.
+ */
 type Drag =
   | { kind: 'item'; id: string; grabOffset: Point }
   | { kind: 'stage'; grabOffset: Point; widthM: number; depthM: number }
   | { kind: 'corner'; index: number }
+  | { kind: 'turn'; about: Point; startBearingDeg: number; turnedDeg: number }
 
 /**
  * The room seen from above, drawn to scale.
@@ -112,6 +121,24 @@ export function RoomView({ state, dispatch, map = null, coverage = null, best = 
     drag.current = { kind: 'corner', index }
   }
 
+  /** Turn the stage round its middle by dragging the handle round it. */
+  function startTurnDrag(e: PointerEvent<SVGElement>) {
+    const at = pointerToRoom(e)
+    if (!at) return
+    e.stopPropagation()
+    e.currentTarget.setPointerCapture(e.pointerId)
+    const about = rectCentre(stageBounds(state.stage))
+    drag.current = { kind: 'turn', about, startBearingDeg: bearingDeg(about, at), turnedDeg: 0 }
+  }
+
+  /** Arrow keys on the turn handle: right turns clockwise 1° (15° with Shift), left turns back. */
+  function onTurnKey(e: KeyboardEvent) {
+    const sign = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+    if (sign === 0) return
+    e.preventDefault()
+    dispatch({ type: 'rotateStage', byDeg: sign * (e.shiftKey ? TURN_SNAP_DEG : 1) })
+  }
+
   /** Add a corner halfway along an edge, and carry straight on dragging it. */
   function startAddCorner(e: PointerEvent<SVGElement>, edgeIndex: number) {
     dispatch({ type: 'addStageCorner', edgeIndex })
@@ -132,8 +159,18 @@ export function RoomView({ state, dispatch, map = null, coverage = null, best = 
       dispatch({ type: 'moveItem', id: d.id, position: snapped({ x: at.x + d.grabOffset.x, y: at.y + d.grabOffset.y }, e.altKey) })
     } else if (d.kind === 'stage') {
       dispatch({ type: 'placeStage', centre: { x: at.x + d.grabOffset.x, y: at.y + d.grabOffset.y }, widthM: d.widthM, depthM: d.depthM })
-    } else {
+    } else if (d.kind === 'corner') {
       dispatch({ type: 'moveStageCorner', index: d.index, point: snapped(at, e.altKey) })
+    } else {
+      // How far round the pointer has gone since the drag began; 15° steps with snapping on (Alt for free).
+      const raw = wrapDeg(bearingDeg(d.about, at) - d.startBearingDeg)
+      const target = snapStepM === null || e.altKey ? raw : Math.round(raw / TURN_SNAP_DEG) * TURN_SNAP_DEG
+      const byDeg = target - d.turnedDeg
+      // A turn that would push a corner through a wall is skipped; the stage waits where it is.
+      if (byDeg !== 0 && rotateStage(state.stage, byDeg, state.room, d.about)) {
+        dispatch({ type: 'rotateStage', byDeg, about: d.about })
+        d.turnedDeg = target
+      }
     }
   }
 
@@ -189,6 +226,9 @@ export function RoomView({ state, dispatch, map = null, coverage = null, best = 
   const stageBox = stageBounds(state.stage)
   const stageSize = rectSize(stageBox)
   const stageLabel = stageLabelPoint(state.stage)
+  const stageCentre = rectCentre(stageBox)
+  // The turn handle sits behind the stage, beyond its back edge.
+  const turnHandleY = stageBox.y2 + 2.2 * marker
   const stagePath = polygonPath(state.stage, svgY)
   const selectedSpeaker = state.speakers.find((s) => s.id === state.selectedId)
   const selectedModel = selectedSpeaker && modelOf(state.models, selectedSpeaker)
@@ -481,6 +521,18 @@ export function RoomView({ state, dispatch, map = null, coverage = null, best = 
               </g>
             )
           })}
+          <g
+            className="stage-turn"
+            tabIndex={0}
+            role="button"
+            aria-label="Turn the stage round its middle. Drag round, or use the left and right arrow keys (1°, 15° with Shift)."
+            onPointerDown={startTurnDrag}
+            onKeyDown={onTurnKey}
+          >
+            <line x1={stageCentre.x} y1={svgY(stageBox.y2)} x2={stageCentre.x} y2={svgY(turnHandleY)} />
+            <circle cx={stageCentre.x} cy={svgY(turnHandleY)} r={marker * 0.55} />
+            <RotateCw x={stageCentre.x - marker * 0.35} y={svgY(turnHandleY) - marker * 0.35} width={marker * 0.7} height={marker * 0.7} strokeWidth={2.5} />
+          </g>
           {state.stage.points.map((p, i) => (
             <rect
               key={`corner-${i}`}

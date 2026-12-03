@@ -1,4 +1,4 @@
-import { bearingDeg, clampToRoom, rectCentre, wrapDeg, type Point } from '../acoustics/geometry'
+import { bearingDeg, clampToRoom, rectCentre, rotatePoint, wrapDeg, type Point } from '../acoustics/geometry'
 import {
   DEFAULT_EAR_HEIGHT_M,
   fitRect,
@@ -26,6 +26,7 @@ import {
   moveCorner,
   placeStage,
   removeCorner,
+  rotateStage,
   shapePoints,
   stageBounds,
   stageSides,
@@ -61,6 +62,8 @@ export type PlanAction =
   | { type: 'moveStageCorner'; index: number; point: Point }
   | { type: 'addStageCorner'; edgeIndex: number }
   | { type: 'removeStageCorner'; index: number }
+  /** Turn the stage clockwise (seen from above) by this many degrees, round `about` or the middle of the rectangle round it. */
+  | { type: 'rotateStage'; byDeg: number; about?: Point }
   | { type: 'setAim'; id: string; aimDeg: number }
   | { type: 'setTilt'; id: string; tiltDeg: number }
 
@@ -264,6 +267,19 @@ export function planReducer(state: PlanState, action: PlanAction): PlanState {
     case 'addStageCorner':
       if (action.edgeIndex < 0 || action.edgeIndex >= state.stage.points.length) return state
       return withStage(state, addCorner(state.stage, action.edgeIndex))
+
+    case 'rotateStage': {
+      // Speakers on the stage turn with it, position and aim, so they keep facing the same way from the stage.
+      const about = action.about ?? rectCentre(stageBounds(state.stage))
+      const stage = rotateStage(state.stage, action.byDeg, state.room, about)
+      if (!stage) return state
+      const speakers = state.speakers.map((s) =>
+        isOnStage(state.stage, s.position)
+          ? { ...s, position: clampToRoom(rotatePoint(s.position, about, action.byDeg), state.room), aimDeg: wrapDeg(s.aimDeg + action.byDeg) }
+          : s,
+      )
+      return { ...state, stage, speakers }
+    }
 
     case 'removeStageCorner': {
       const stage = removeCorner(state.stage, action.index)

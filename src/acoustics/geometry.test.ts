@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bearingDeg, clampToRoom, distance, distance3d, offAxisAngles, wrapDeg } from './geometry'
+import { bearingDeg, clampToRoom, distance, distance3d, offAxisAngles, rotatePoint, wrapDeg } from './geometry'
 
 describe('distance', () => {
   it('is 5 m across a 3 m by 4 m right triangle', () => {
@@ -90,5 +90,28 @@ describe('aim angles', () => {
     expect(down.verticalOffDeg).toBeCloseTo(45, 9)
     // Tilted 45° down, the speaker points straight at those ears.
     expect(offAxisAngles(speaker, 2.2, { aimDeg: 0, tiltDeg: -45 }, { x: 10, y: 11 }, 1.2).verticalOffDeg).toBeCloseTo(0, 9)
+  })
+})
+
+describe('turning a point round a centre', () => {
+  const centre = { x: 10, y: 20 }
+  const point = { x: 13, y: 24 }
+
+  it('turns clockwise seen from above, the same way aim angles count, keeping its distance', () => {
+    for (const byDeg of [15, 90, -40, 180]) {
+      const turned = rotatePoint(point, centre, byDeg)
+      expect(distance(centre, turned)).toBeCloseTo(distance(centre, point), 9)
+      expect(wrapDeg(bearingDeg(centre, turned) - bearingDeg(centre, point) - byDeg)).toBeCloseTo(0, 9)
+    }
+  })
+
+  it('comes back to where it started after a full turn, or turning back again', () => {
+    const full = rotatePoint(point, centre, 360)
+    expect(full.x).toBeCloseTo(point.x, 9)
+    expect(full.y).toBeCloseTo(point.y, 9)
+    const back = rotatePoint(rotatePoint(point, centre, 37), centre, -37)
+    expect(back.x).toBeCloseTo(point.x, 9)
+    expect(back.y).toBeCloseTo(point.y, 9)
+    expect(rotatePoint(centre, centre, 50)).toEqual(centre)
   })
 })

@@ -61,9 +61,12 @@ check it with a calculator.
   with 24 corners, thrust, L-shape), drag corners, add a corner halfway
   along an edge and remove corners (down to 3); edges may not cross. Width,
   depth and centre (of the rectangle round it) stretch or move the whole
-  shape. Spots on the stage or within 3 m of any edge are not seats: the
-  coverage score and best delay leave them out. The user adds a main or a
-  delay (separate buttons, any number of each). Mains 1 to 4 appear on the
+  shape. The stage can turn round the middle of the rectangle round it
+  (positive degrees clockwise seen from above, like aim; 15° steps with
+  snap on); speakers on it turn with it, aim included, and a turn that
+  would push a corner through a wall is refused. Spots on the stage or
+  within 3 m of any edge are not seats: the coverage score and best delay
+  leave them out. The user adds a main or a delay (separate buttons, any number of each). Mains 1 to 4 appear on the
   stage edge at its front, back, left and right, in line with the middle of
   the rectangle round it; later mains go beside the front one, 2 m further
   out each time, left then right. Delays appear halfway between the back of

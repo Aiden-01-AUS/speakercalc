@@ -1,3 +1,4 @@
+import { RotateCcw, RotateCw } from 'lucide-react'
 import type { Dispatch } from 'react'
 import { rectCentre, rectSize } from '../acoustics/geometry'
 import type { PlanAction } from '../model/roomReducer'
@@ -10,6 +11,9 @@ interface Props {
   stage: Stage
   dispatch: Dispatch<PlanAction>
 }
+
+/** How far the turn buttons turn the stage, in degrees. */
+const TURN_STEP_DEG = 15
 
 /** The selected stage: a starting shape, its size and where its centre is, in metres, and its corners. */
 export function StagePanel({ stage, dispatch }: Props) {
@@ -44,6 +48,19 @@ export function StagePanel({ stage, dispatch }: Props) {
         Width, depth and centre are of the rectangle round the stage: x {bounds.x1.toFixed(2)} to {bounds.x2.toFixed(2)} m, y {bounds.y1.toFixed(2)} to{' '}
         {bounds.y2.toFixed(2)} m. Changing them stretches or moves the whole shape.
       </p>
+      <p className="field-label">Turn the stage round its middle</p>
+      <div className="turn-row">
+        <button type="button" onClick={() => dispatch({ type: 'rotateStage', byDeg: -TURN_STEP_DEG })}>
+          <RotateCcw size={16} aria-hidden="true" /> {TURN_STEP_DEG}° anticlockwise
+        </button>
+        <button type="button" onClick={() => dispatch({ type: 'rotateStage', byDeg: TURN_STEP_DEG })}>
+          <RotateCw size={16} aria-hidden="true" /> {TURN_STEP_DEG}° clockwise
+        </button>
+        <NumberField label="Turn by (°, + is clockwise)" value={0} decimals={1} step={1} onCommit={(byDeg) => dispatch({ type: 'rotateStage', byDeg })} />
+      </div>
+      <p className="hint">
+        Speakers on the stage turn with it and keep facing the same way from it. A turn that would push a corner through a wall doesn't happen.
+      </p>
       <details className="stage-corners">
         <summary>{stage.points.length} corners</summary>
         <ol>
@@ -53,7 +70,7 @@ export function StagePanel({ stage, dispatch }: Props) {
         </ol>
       </details>
       <p className="hint">
-        In the stadium, drag the stage to move it. Drag a corner square to reshape it, or press a + on an edge to add a corner there; select a corner
+        In the stadium, drag the stage to move it. Drag the round handle behind it to turn it (15° steps with snapping on). Drag a corner square to reshape it, or press a + on an edge to add a corner there; select a corner
         and press Delete to remove it. Edges cannot cross. Arrow keys move the stage or a corner 0.1 m (1 m with Shift, or one grid square with
         snapping on). Speakers on the stage or its edge move with it. Spots on the stage or within {STAGE_CLEARANCE_M} m of it are not seats (shaded
         band).

@@ -1,4 +1,4 @@
-import { clampToRoom, distance, rectCentre, rectSize, type Point, type Rect, type RoomSize } from '../acoustics/geometry'
+import { clampToRoom, distance, rectCentre, rectSize, rotatePoint, type Point, type Rect, type RoomSize } from '../acoustics/geometry'
 
 /**
  * The stage: any shape the user likes, made of straight edges between
@@ -240,6 +240,24 @@ export function fitStage(stage: Stage, room: RoomSize): Stage | null {
 export function moveCorner(stage: Stage, index: number, to: Point, room: RoomSize): Stage | null {
   if (index < 0 || index >= stage.points.length) return null
   return fitStage({ points: stage.points.map((p, i) => (i === index ? to : p)) }, room)
+}
+
+/** How far outside the room a turned corner may land and still count as inside, in metres (rounding room). */
+const TURN_TOLERANCE_M = 1e-9
+
+/**
+ * The stage turned round a centre (the middle of the rectangle round it,
+ * unless given), in degrees: positive turns clockwise seen from above, the
+ * same way aim angles count. Its shape and size don't change. Null if a
+ * corner would end up outside the room.
+ */
+export function rotateStage(stage: Stage, byDeg: number, room: RoomSize, about: Point = rectCentre(stageBounds(stage))): Stage | null {
+  if (!Number.isFinite(byDeg)) return null
+  const turned = stage.points.map((p) => rotatePoint(p, about, byDeg))
+  const outside = turned.some(
+    (p) => p.x < -TURN_TOLERANCE_M || p.y < -TURN_TOLERANCE_M || p.x > room.widthM + TURN_TOLERANCE_M || p.y > room.lengthM + TURN_TOLERANCE_M,
+  )
+  return outside ? null : { points: turned.map((p) => clampToRoom(p, room)) }
 }
 
 /** The stage with a new corner halfway along an edge (edge i runs from corner i to the next). The shape doesn't change. */

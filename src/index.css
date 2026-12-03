@@ -1428,6 +1428,48 @@ details.listen-for ul {
   stroke-width: 3px;
 }
 
+/* The handle behind a selected stage that turns it */
+.room .stage-turn {
+  cursor: grab;
+}
+
+.room .stage-turn line {
+  stroke: var(--focus);
+  stroke-width: 1.5px;
+  stroke-dasharray: 3 3;
+  vector-effect: non-scaling-stroke;
+}
+
+.room .stage-turn circle {
+  fill: var(--floor);
+  stroke: var(--focus);
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+}
+
+.room .stage-turn svg {
+  color: var(--focus);
+  pointer-events: none;
+}
+
+.room .stage-turn:focus-visible circle {
+  stroke-width: 3px;
+}
+
+/* Turning the stage from its panel */
+.turn-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.4rem;
+}
+
+.turn-row button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
 /* Shown instead of a blank page if the app stops */
 .crash-screen {
   max-width: 36rem;

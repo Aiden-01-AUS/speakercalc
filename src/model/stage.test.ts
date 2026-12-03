@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { rectCentre, type Rect } from '../acoustics/geometry'
+import { distance, rectCentre, type Rect } from '../acoustics/geometry'
 import {
   addCorner,
   distanceToStage,
@@ -11,6 +11,7 @@ import {
   placeStage,
   rectStage,
   removeCorner,
+  rotateStage,
   ROUND_STAGE_CORNERS,
   shapePoints,
   STAGE_CLEARANCE_M,
@@ -107,6 +108,22 @@ describe('changing the stage', () => {
     const triangle = removeCorner(square, 0)!
     expect(triangle.points).toHaveLength(3)
     expect(removeCorner(triangle, 0)).toBeNull()
+  })
+
+  it('turns the stage round its middle without changing its shape, and refuses to turn it through a wall', () => {
+    const turned = rotateStage(thrust, 45, room)!
+    expect(stageProblem(turned)).toBeNull()
+    turned.points.forEach((p, i) => {
+      const next = (i + 1) % turned.points.length
+      expect(distance(p, turned.points[next])).toBeCloseTo(distance(thrust.points[i], thrust.points[next]), 9)
+    })
+    const full = rotateStage(thrust, 360, room)!
+    full.points.forEach((p, i) => {
+      expect(p.x).toBeCloseTo(thrust.points[i].x, 9)
+      expect(p.y).toBeCloseTo(thrust.points[i].y, 9)
+    })
+    // Turned round a spot by the wall, the stage would swing out of the room.
+    expect(rotateStage(thrust, 90, room, { x: 0, y: 30 })).toBeNull()
   })
 
   it('names what is wrong with a stage it cannot use', () => {

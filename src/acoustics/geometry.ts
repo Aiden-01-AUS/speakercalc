@@ -103,3 +103,19 @@ export function distanceToRect(rect: Rect, point: Point): number {
   const dy = Math.max(rect.y1 - point.y, 0, point.y - rect.y2)
   return Math.hypot(dx, dy)
 }
+
+/**
+ * A point turned round a centre on the floor plan, in metres. Positive
+ * degrees turn clockwise seen from above, the same way aim angles count
+ * (0° along +y, 90° along +x), so a point due +y of the centre turned 90°
+ * ends up due +x. The distance from the centre doesn't change.
+ */
+export function rotatePoint(point: Point, centre: Point, byDeg: number): Point {
+  const a = (byDeg * Math.PI) / 180
+  const dx = point.x - centre.x
+  const dy = point.y - centre.y
+  return {
+    x: centre.x + dx * Math.cos(a) + dy * Math.sin(a),
+    y: centre.y - dx * Math.sin(a) + dy * Math.cos(a),
+  }
+}

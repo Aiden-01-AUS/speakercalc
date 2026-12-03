@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { tiltProblem, DEFAULT_ROOM_LENGTH_M, DEFAULT_ROOM_WIDTH_M, initialPlanState, roomSizeProblem, type PlanState } from './room'
-import { DEFAULT_STAGE_DEPTH_M, DEFAULT_STAGE_WIDTH_M, defaultStage, placeStage, rectStage, STAGE_ID, stageBounds } from './stage'
-import { bearingDeg } from '../acoustics/geometry'
+import { DEFAULT_STAGE_DEPTH_M, DEFAULT_STAGE_WIDTH_M, defaultStage, isOnStage, placeStage, rectStage, STAGE_ID, stageBounds } from './stage'
+import { bearingDeg, rectCentre, rotatePoint, wrapDeg } from '../acoustics/geometry'
 import { planReducer, type PlanAction } from './roomReducer'
 
 /** These tests are laid out for a 20 m × 40 m room and an 8 m × 6 m stage in the middle, whatever the app's defaults are. */
@@ -174,6 +174,39 @@ describe('room plan', () => {
     const corner = state.stage.points[1]
     state = planReducer(state, { type: 'moveStageCorner', index: 1, point: { x: corner.x + 2, y: corner.y } })
     expect(state.speakers[0].position).toEqual({ x: main.x + 1, y: main.y })
+  })
+
+  it('turns the stage round its middle, carrying speakers on it round with their aim, and leaving the rest', () => {
+    // Four mains on the stage edges, and a delay out in the audience.
+    const state = run(addMain, addMain, addMain, addMain, addDelay)
+    const centre = rectCentre(stageBounds(state.stage))
+    const byDeg = 30
+    const turned = planReducer(state, { type: 'rotateStage', byDeg })
+    turned.stage.points.forEach((p, i) => {
+      const expected = rotatePoint(state.stage.points[i], centre, byDeg)
+      expect(p.x).toBeCloseTo(expected.x, 9)
+      expect(p.y).toBeCloseTo(expected.y, 9)
+    })
+    for (const i of [0, 1, 2, 3]) {
+      const [before, after] = [state.speakers[i], turned.speakers[i]]
+      const expected = rotatePoint(before.position, centre, byDeg)
+      expect(after.position.x).toBeCloseTo(expected.x, 9)
+      expect(after.position.y).toBeCloseTo(expected.y, 9)
+      expect(isOnStage(turned.stage, after.position)).toBe(true)
+      // Still facing straight out from the stage.
+      expect(wrapDeg(after.aimDeg - before.aimDeg - byDeg)).toBeCloseTo(0, 9)
+    }
+    expect(turned.speakers[4]).toEqual(state.speakers[4])
+    // Turning back puts everything where it was.
+    const back = planReducer(turned, { type: 'rotateStage', byDeg: -byDeg })
+    back.speakers.forEach((s, i) => expect(s.position.x).toBeCloseTo(state.speakers[i].position.x, 9))
+  })
+
+  it('refuses a turn that would push a corner through a wall, or a bad number', () => {
+    // A stage the full width of the room has no room to turn at all.
+    const wide = planReducer(testPlan, { type: 'setStage', stage: rectStage({ x1: 0, y1: 10, x2: testRoom.widthM, y2: 12 }) })
+    expect(planReducer(wide, { type: 'rotateStage', byDeg: 10 })).toBe(wide)
+    expect(planReducer(wide, { type: 'rotateStage', byDeg: Number.NaN })).toBe(wide)
   })
 
   it('selects the stage like a speaker', () => {
