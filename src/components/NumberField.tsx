@@ -27,11 +27,13 @@ export function NumberField({ label, value, onCommit, check, step = 0.1, decimal
   const [draft, setDraft] = useState<string | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
   const cancelled = useRef(false)
+  // The text the box was filled with on focus: leaving it unchanged must not save the rounded display over the exact value.
+  const shown = useRef<string | null>(null)
 
   function commit() {
     const wasCancelled = cancelled.current
     cancelled.current = false
-    if (draft !== null && !wasCancelled) {
+    if (draft !== null && !wasCancelled && draft !== shown.current) {
       const n = Number(draft)
       if (draft.trim() !== '' && Number.isFinite(n)) {
         const why = check?.(n) ?? null
@@ -51,7 +53,10 @@ export function NumberField({ label, value, onCommit, check, step = 0.1, decimal
         inputMode="decimal"
         step={step}
         value={draft ?? value.toFixed(decimals)}
-        onFocus={() => setDraft(value.toFixed(decimals))}
+        onFocus={() => {
+          shown.current = value.toFixed(decimals)
+          setDraft(shown.current)
+        }}
         onChange={(e) => setDraft(e.target.value)}
         onBlur={commit}
         onKeyDown={(e) => {
