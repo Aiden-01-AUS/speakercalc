@@ -58,8 +58,8 @@ export function HearItPanel({ state }: Props) {
       <Slider
         label="Delay speaker arrives later by"
         unit="ms"
-        min={-20}
-        max={60}
+        min={DELAY_RANGE_MS[0]}
+        max={DELAY_RANGE_MS[1]}
         step={0.5}
         value={params.delayArrivesLaterByMs}
         onChange={(v) => change({ delayArrivesLaterByMs: v })}
@@ -68,8 +68,8 @@ export function HearItPanel({ state }: Props) {
       <Slider
         label="Delay speaker louder by"
         unit="dB"
-        min={-20}
-        max={10}
+        min={LOUDER_RANGE_DB[0]}
+        max={LOUDER_RANGE_DB[1]}
         step={0.5}
         value={params.delayLouderByDb}
         onChange={(v) => change({ delayLouderByDb: v })}
@@ -83,13 +83,17 @@ export function HearItPanel({ state }: Props) {
           disabled={!planSettings}
           onClick={() => {
             if (!planSettings || !listener) return
-            setParams((p) => ({
-              ...p,
-              delayArrivesLaterByMs: Math.round(planSettings.delayArrivesLaterByMs * 2) / 2,
-              delayLouderByDb: Math.min(Math.max(Math.round(planSettings.delayLouderByDb * 2) / 2, -20), 10),
-            }))
+            // Kept to the sliders' ranges, half a step at a time, and said so when the plan's number is beyond them.
+            const laterMs = toSlider(planSettings.delayArrivesLaterByMs, DELAY_RANGE_MS)
+            const louderDb = toSlider(planSettings.delayLouderByDb, LOUDER_RANGE_DB)
+            setParams((p) => ({ ...p, delayArrivesLaterByMs: laterMs, delayLouderByDb: louderDb }))
+            const beyond = [
+              outside(planSettings.delayArrivesLaterByMs, DELAY_RANGE_MS) ? `the delay is played at ${laterMs.toFixed(1)} ms` : null,
+              outside(planSettings.delayLouderByDb, LOUDER_RANGE_DB) ? `the level difference is played at ${louderDb.toFixed(1)} dB` : null,
+            ].filter(Boolean)
             setFromPlan(
-              `${listener.name}: ${planSettings.delaySpeakerName} arrives ${planSettings.delayArrivesLaterByMs.toFixed(1)} ms after ${planSettings.mainSpeakerName} and is ${Math.abs(planSettings.delayLouderByDb).toFixed(1)} dB ${planSettings.delayLouderByDb >= 0 ? 'louder' : 'quieter'}.`,
+              `${listener.name}: ${planSettings.delaySpeakerName} arrives ${planSettings.delayArrivesLaterByMs.toFixed(1)} ms after ${planSettings.mainSpeakerName} and is ${Math.abs(planSettings.delayLouderByDb).toFixed(1)} dB ${planSettings.delayLouderByDb >= 0 ? 'louder' : 'quieter'}.` +
+                (beyond.length > 0 ? ` That is past the end of the slider, so ${beyond.join(' and ')}.` : ''),
             )
           }}
         >
@@ -149,4 +153,18 @@ function Slider({ label, unit, min, max, step, value, onChange, note }: SliderPr
       {note && <p className="hint">{note}</p>}
     </div>
   )
+}
+
+/** The sliders' ranges: how much later the delay arrives (ms), and how much louder it is (dB). */
+const DELAY_RANGE_MS: [number, number] = [-20, 60]
+const LOUDER_RANGE_DB: [number, number] = [-20, 10]
+
+/** Whether a value is beyond a slider's range. */
+function outside(value: number, [min, max]: [number, number]): boolean {
+  return value < min || value > max
+}
+
+/** A value to the slider's half steps, kept within its range. */
+function toSlider(value: number, [min, max]: [number, number]): number {
+  return Math.min(Math.max(Math.round(value * 2) / 2, min), max)
 }
