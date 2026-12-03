@@ -1,5 +1,5 @@
-import { ArrowDownToLine, RotateCcw } from 'lucide-react'
-import { useEffect, useRef, useState, type Dispatch, type PointerEvent } from 'react'
+import { ArrowDownToLine, Maximize, Minimize, RotateCcw } from 'lucide-react'
+import { useEffect, useRef, useState, type Dispatch, type PointerEvent, type ReactNode } from 'react'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import type { Point } from '../../acoustics/geometry'
@@ -24,6 +24,7 @@ import {
   type CameraView,
   type Vec3,
 } from './sceneMath'
+import { useFullScreen } from './useFullScreen'
 
 interface Props {
   state: PlanState
@@ -35,6 +36,8 @@ interface Props {
   onPointerAt?: (point: Point | null) => void
   /** Snap dragged speakers and listeners to a grid this many metres apart; null for no snapping. */
   snapStepM?: number | null
+  /** Shown along the bottom in full screen, where the panels round the stadium can't be seen (the map key and level readout). */
+  fullScreenInfo?: ReactNode
 }
 
 /** A speaker or listener being dragged: which one, the height it is dragged at, and where on it it was grabbed (plan metres). */
@@ -86,13 +89,14 @@ interface World {
  * Everything shown comes from the plan and from src/model, the same as the
  * flat plan, so the two always agree.
  */
-export default function StadiumScene({ state, dispatch, map, coverage, rings, onPointerAt, snapStepM = null }: Props) {
+export default function StadiumScene({ state, dispatch, map, coverage, rings, onPointerAt, snapStepM = null, fullScreenInfo = null }: Props) {
   const hostRef = useRef<HTMLDivElement>(null)
   const labelRef = useRef<HTMLDivElement>(null)
   const worldRef = useRef<World | null>(null)
   const pressRef = useRef<{ x: number; y: number } | null>(null)
   const dragRef = useRef<ItemDrag | null>(null)
   const [theme, setTheme] = useState(0)
+  const fullScreen = useFullScreen(hostRef)
   const { room } = state
 
   // Set up the renderer, camera and controls once; tidy them away when the 3D view closes.
@@ -155,7 +159,8 @@ export default function StadiumScene({ state, dispatch, map, coverage, rings, on
 
     const resize = () => {
       const width = host.clientWidth
-      const height = Math.round(Math.min(width * 0.7, window.innerHeight * 0.75))
+      // Full screen fills the screen; otherwise a box that fits the card and the window.
+      const height = document.fullscreenElement === host ? host.clientHeight : Math.round(Math.min(width * 0.7, window.innerHeight * 0.75))
       renderer.setSize(width, height)
       camera.aspect = width / Math.max(height, 1)
       camera.updateProjectionMatrix()
@@ -450,7 +455,14 @@ export default function StadiumScene({ state, dispatch, map, coverage, rings, on
           <button type="button" onClick={() => worldRef.current && worldRef.current.setView(topView(room, worldRef.current.camera.aspect))}>
             <ArrowDownToLine size={16} aria-hidden="true" /> Top view
           </button>
+          {fullScreen.supported && (
+            <button type="button" onClick={fullScreen.toggle}>
+              {fullScreen.isFull ? <Minimize size={16} aria-hidden="true" /> : <Maximize size={16} aria-hidden="true" />}
+              {fullScreen.isFull ? 'Exit full screen' : 'Full screen'}
+            </button>
+          )}
         </div>
+        {fullScreen.isFull && fullScreenInfo && <div className="scene-info">{fullScreenInfo}</div>}
       </div>
       <p className="hint">
         Drag to turn the view, right-drag or Shift-drag to slide it, and scroll or pinch to zoom. Click a speaker, listener or the stage to select it, and drag a speaker or listener to move it (onto the grid with snapping on; hold Alt to place it freely).

@@ -1596,6 +1596,31 @@ details.listen-for ul {
   background: var(--card);
 }
 
+/* The 3D view in full screen: it fills the screen, with the map key along the bottom */
+.scene-host:fullscreen {
+  width: 100%;
+  height: 100%;
+  border: none;
+  border-radius: 0;
+  background: var(--bg);
+}
+
+.scene-info {
+  position: absolute;
+  left: 0.75rem;
+  right: 0.75rem;
+  bottom: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+  opacity: 0.94;
+}
+
+.scene-info .map-legend {
+  margin: 0;
+}
+
 /* Shown instead of a blank page if the app stops */
 .crash-screen {
   max-width: 36rem;

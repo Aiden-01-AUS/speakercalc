@@ -77,6 +77,17 @@ function App() {
     [speakers, models, room, stage, audienceArea, temperatureC, offsetMs],
   )
   const pointerLevel = showMap && pointer ? totalLevelAt(state, pointer) : null
+  // The loudness map's key and the level under the pointer: under the stadium, and over the 3D view in full screen.
+  const legend = map && (
+    <MapLegend
+      map={map}
+      pointerText={
+        pointer
+          ? `At ${pointer.x.toFixed(2)} m across, ${pointer.y.toFixed(2)} m along: ${pointerLevel === null ? 'no sound' : `${pointerLevel.toFixed(1)} dB`}`
+          : 'Point at the stadium to read the level there.'
+      }
+    />
+  )
   const starts = useMemo(() => ringStarts(state, best), [state, best])
   const soundEnd = useMemo(() => soundEndMs(state, best), [state, best])
   const rings = soundTimeMs === null ? null : soundRings(state, best, shownSoundTimeMs(soundTimeMs, soundEnd, repeatPulses), repeatPulses)
@@ -194,21 +205,12 @@ function App() {
               />
               {view === '3d' ? (
                 <Suspense fallback={<p className="hint">Loading the 3D view…</p>}>
-                  <StadiumScene state={state} dispatch={dispatch} map={map} coverage={coverage} rings={rings} onPointerAt={setPointer} snapStepM={snapOn ? snapStepM : null} />
+                  <StadiumScene state={state} dispatch={dispatch} map={map} coverage={coverage} rings={rings} onPointerAt={setPointer} snapStepM={snapOn ? snapStepM : null} fullScreenInfo={legend} />
                 </Suspense>
               ) : (
                 <RoomView state={state} dispatch={dispatch} map={map} coverage={coverage} best={best} rings={rings} snapStepM={snapOn ? snapStepM : null} onPointerAt={setPointer} />
               )}
-              {map && (
-                <MapLegend
-                  map={map}
-                  pointerText={
-                    pointer
-                      ? `At ${pointer.x.toFixed(2)} m across, ${pointer.y.toFixed(2)} m along: ${pointerLevel === null ? 'no sound' : `${pointerLevel.toFixed(1)} dB`}`
-                      : 'Point at the stadium to read the level there.'
-                  }
-                />
-              )}
+              {legend}
               <RoomKey />
             </Card>
             <SectionPanel state={state} />
