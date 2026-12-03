@@ -3,6 +3,7 @@ import handCalculations from '../acoustics/hand-calculations.json'
 import { arrivalGapMs, delayTime } from '../acoustics/acoustics'
 import { distance3d, type Point } from '../acoustics/geometry'
 import { bestDelays, ECHO_LIMIT_MS } from './bestDelay'
+import { NO_MAIN_PROBLEM } from './results'
 import { gridSpots } from './levelMap'
 import { DEFAULT_EAR_HEIGHT_M, initialPlanState, type PlacedSpeaker, type PlanState, type SpeakerRole } from './room'
 import { placeStage } from './stage'
@@ -78,6 +79,13 @@ describe('best delay for a delay speaker', () => {
     const off = bestDelays(plan([speaker('main', 'main', 10, 0), speaker('delay', 'delay', 10, 20, 0)])).delays[0]
     expect(off.seats).toBe(0)
     expect(off.setFor).toBeNull()
+  })
+
+  it('ignores a main that is off, and needs at least one main that is on', () => {
+    const offMain = speaker('main-off', 'main', 10, 25, 0)
+    const withOff = bestDelays(plan([...mainAndDelay.speakers, offMain])).delays[0]
+    expect(withOff.delayMs).toBe(bestDelays(mainAndDelay).delays[0].delayMs)
+    expect(bestDelays(plan([offMain, speaker('delay', 'delay', 10, 20)])).problem).toBe(NO_MAIN_PROBLEM)
   })
 
   it('uses only the audience area when one is marked', () => {

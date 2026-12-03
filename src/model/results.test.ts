@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import handCalculations from '../acoustics/hand-calculations.json'
 import { bearingDeg, offAxisAngles, type Point } from '../acoustics/geometry'
 import { initialPlanState, type Listener, type PlacedSpeaker, type PlanState, type SpeakerRole } from './room'
-import { delaysAtListener, demoSettingsAt, levelsAtListener } from './results'
+import { delaysAtListener, demoSettingsAt, levelsAtListener, NO_MAIN_PROBLEM } from './results'
 import type { SpeakerModel } from './speakerLibrary'
 
 /**
@@ -122,6 +122,23 @@ describe('delays at a listener', () => {
     const d = delaysAtListener(state, listener).delays[0]
     expect(d.delayMs).toBe(0)
     expect(d.clamped).toBe(true)
+  })
+})
+
+describe('delays ignore a main that is off', () => {
+  const onMain = speaker('main-on', 'main', { x: 10, y: 0 })
+  const offMain = speaker('main-off', 'main', { x: 10, y: 25 }, 0)
+  const delay = speaker('delay', 'delay', { x: 10, y: 20 })
+
+  it('lines the delay up with the nearest main that is on, as if the off one were not there', () => {
+    const withOff = delaysAtListener(plan([onMain, offMain, delay]), listener)
+    const without = delaysAtListener(plan([onMain, delay]), listener)
+    expect(withOff.delays[0].mainSpeaker.id).toBe(onMain.id)
+    expect(withOff.delays[0].delayMs).toBe(without.delays[0].delayMs)
+  })
+
+  it('says there is no main to line up with when every main is off', () => {
+    expect(delaysAtListener(plan([offMain, delay]), listener)).toEqual({ delays: [], problem: NO_MAIN_PROBLEM })
   })
 })
 

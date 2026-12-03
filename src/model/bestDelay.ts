@@ -1,7 +1,7 @@
 import { arrivalGapMs, delayTime, speedOfSound } from '../acoustics/acoustics'
 import { distance3d, type Point } from '../acoustics/geometry'
 import { seatsIn } from './coverage'
-import { NO_MAIN_PROBLEM, nearestMain } from './results'
+import { NO_MAIN_PROBLEM, nearestMain, soundingMains } from './results'
 import { DEFAULT_EAR_HEIGHT_M, modelOf, type AudienceArea, type PlacedSpeaker, type PlanState } from './room'
 import { speakerLevelAt } from './speakerLevel'
 
@@ -57,7 +57,7 @@ export function bestDelays(state: PlanState): BestDelays {
   const area = state.audienceArea ?? { x1: 0, y1: 0, x2: state.room.widthM, y2: state.room.lengthM }
   const { stepM, seats: spots } = seatsIn(state, area)
   const delaySpeakers = state.speakers.filter((s) => s.role === 'delay')
-  const mains = state.speakers.filter((s) => s.role === 'main')
+  const mains = soundingMains(state)
   const result = { delays: [] as BestDelay[], area, stepM, problem: null as string | null }
   if (delaySpeakers.length === 0) return result
   if (mains.length === 0) return { ...result, problem: NO_MAIN_PROBLEM }

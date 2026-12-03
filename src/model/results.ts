@@ -95,8 +95,17 @@ export interface ListenerDelays {
   problem: string | null
 }
 
-/** Shown when there are delay speakers but no main to line them up with. */
-export const NO_MAIN_PROBLEM = 'Delay times need at least one main speaker to line up with.'
+/** Shown when there are delay speakers but no main that is on to line them up with. */
+export const NO_MAIN_PROBLEM = 'Delay times need at least one main speaker that is on (above 0 W) to line up with.'
+
+/**
+ * The mains that are making sound: above 0 W, with a model in the library.
+ * A main that is off sends nothing, so it can never be the first arrival
+ * a delay lines up with.
+ */
+export function soundingMains(state: PlanState): PlacedSpeaker[] {
+  return state.speakers.filter((s) => s.role === 'main' && s.powerW > 0 && modelOf(state.models, s) !== undefined)
+}
 
 /** The main speaker nearest a spot (its sound arrives first), given how far each one is, in metres. */
 export function nearestMain(mains: readonly PlacedSpeaker[], distanceToM: (s: PlacedSpeaker) => number): PlacedSpeaker {
@@ -105,7 +114,7 @@ export function nearestMain(mains: readonly PlacedSpeaker[], distanceToM: (s: Pl
 
 export function delaysAtListener(state: PlanState, listener: Listener): ListenerDelays {
   const delaySpeakers = state.speakers.filter((s) => s.role === 'delay')
-  const mains = state.speakers.filter((s) => s.role === 'main')
+  const mains = soundingMains(state)
   if (delaySpeakers.length === 0) return { delays: [], problem: null }
   if (mains.length === 0) return { delays: [], problem: NO_MAIN_PROBLEM }
 
