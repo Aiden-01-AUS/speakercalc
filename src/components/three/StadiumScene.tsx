@@ -5,7 +5,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import type { Point } from '../../acoustics/geometry'
 import type { Coverage } from '../../model/coverage'
 import { bandIndex, type LevelMap } from '../../model/levelMap'
-import { DEFAULT_EAR_HEIGHT_M, modelOf, type PlanState } from '../../model/room'
+import { DEFAULT_EAR_HEIGHT_M, modelOf, surfaceUnderM, type PlanState } from '../../model/room'
 import type { PlanAction } from '../../model/roomReducer'
 import type { SoundRing } from '../../model/soundRings'
 import { snapToGrid } from '../../model/snap'
@@ -47,8 +47,8 @@ interface ItemDrag {
   grabOffset: Point
 }
 
-/** How thick the stage is drawn, in metres. Only for looks: stage height isn't modelled, and heights are from the floor. */
-const STAGE_SLAB_M = 0.6
+/** Thinnest the stage is drawn, in metres, so a stage on the floor (0 m high) still shows. */
+const MIN_STAGE_DRAWN_M = 0.1
 
 /** A speaker or listener counts as under the pointer from this many pixels away. */
 const PICK_SLOP_PX = 14
@@ -243,17 +243,18 @@ export default function StadiumScene({ state, dispatch, map, coverage, rings, on
     clearLayer(layer)
     const c = palette()
     const points = state.stage.points
+    const topM = Math.max(state.stageHeightM, MIN_STAGE_DRAWN_M)
 
     const shape = new THREE.Shape(points.map((p) => new THREE.Vector2(p.x, p.y)))
     const slab = new THREE.Mesh(
-      new THREE.ExtrudeGeometry(shape, { depth: STAGE_SLAB_M, bevelEnabled: false }).rotateX(-Math.PI / 2),
+      new THREE.ExtrudeGeometry(shape, { depth: topM, bevelEnabled: false }).rotateX(-Math.PI / 2),
       new THREE.MeshLambertMaterial({ color: c.stage }),
     )
     slab.userData.id = STAGE_ID
     layer.group.add(slab)
-    layer.group.add(loop(points.map((p) => toScene(p, STAGE_SLAB_M + 0.01)), selectedStage ? c.focus : c.muted))
+    layer.group.add(loop(points.map((p) => toScene(p, topM + 0.01)), selectedStage ? c.focus : c.muted))
     const label = stageLabelPoint(state.stage)
-    addLabel(w, layer, toScene(label, STAGE_SLAB_M), 'Stage', 'scene-label strong')
+    addLabel(w, layer, toScene(label, topM), 'Stage', 'scene-label strong')
 
     if (state.audienceArea) {
       layer.group.add(clearanceBand(points, c.muted))
@@ -262,10 +263,10 @@ export default function StadiumScene({ state, dispatch, map, coverage, rings, on
       addLabel(w, layer, toScene({ x: a.x1, y: a.y1 }, 0), 'Audience area', 'scene-label faint start')
     }
     w.render()
-  }, [state.stage, state.audienceArea, selectedStage, theme])
+  }, [state.stage, state.stageHeightM, state.audienceArea, selectedStage, theme])
 
   // Speakers and listeners, at their heights, with their names.
-  const { speakers, listeners, models, selectedId } = state
+  const { speakers, listeners, models, selectedId, stage, stageHeightM } = state
   useEffect(() => {
     const w = worldRef.current
     if (!w) return
@@ -273,6 +274,8 @@ export default function StadiumScene({ state, dispatch, map, coverage, rings, on
     clearLayer(layer)
     const c = palette()
     const size = markerSizeM(room)
+    // Rings and poles start from what each thing stands on; a stage on the floor is drawn a little thick.
+    const stageOf = { stage, stageHeightM: Math.max(stageHeightM, MIN_STAGE_DRAWN_M) }
 
     for (const s of speakers) {
       const at = toScene(s.position, s.heightM)
@@ -283,10 +286,10 @@ export default function StadiumScene({ state, dispatch, map, coverage, rings, on
       body.position.set(...at)
       body.userData.id = s.id
       layer.group.add(body)
-      layer.group.add(segments([toScene(s.position, 0), at], c.muted))
+      layer.group.add(segments([toScene(s.position, surfaceUnderM(stageOf, s.position)), at], c.muted))
       const aim = new THREE.Vector3(...aimDirection(s.aimDeg, s.tiltDeg))
       layer.group.add(new THREE.ArrowHelper(aim, new THREE.Vector3(...at), size * 2.4, c.text, size * 0.6, size * 0.4))
-      if (s.id === selectedId) layer.group.add(selectionRing(s.position, size, c.focus))
+      if (s.id === selectedId) layer.group.add(selectionRing(s.position, surfaceUnderM(stageOf, s.position), size, c.focus))
 
       const model = modelOf(models, s)
       const overLimit = warningsFor(models, s).length > 0
@@ -304,11 +307,11 @@ export default function StadiumScene({ state, dispatch, map, coverage, rings, on
       head.userData.id = l.id
       layer.group.add(head)
       layer.group.add(segments([toScene(l.position, 0), at], c.muted))
-      if (l.id === selectedId) layer.group.add(selectionRing(l.position, size, c.focus))
+      if (l.id === selectedId) layer.group.add(selectionRing(l.position, surfaceUnderM(stageOf, l.position), size, c.focus))
       addLabel(w, layer, [at[0], at[1] + size * 0.6, at[2]], l.name, `scene-label${l.id === selectedId ? ' selected' : ''}`)
     }
     w.render()
-  }, [speakers, listeners, models, selectedId, room, theme])
+  }, [speakers, listeners, models, selectedId, stage, stageHeightM, room, theme])
 
   // The quietest and loudest seats.
   useEffect(() => {
@@ -466,7 +469,7 @@ export default function StadiumScene({ state, dispatch, map, coverage, rings, on
       </div>
       <p className="hint">
         Drag to turn the view, right-drag or Shift-drag to slide it, and scroll or pinch to zoom. Click a speaker, listener or the stage to select it, and drag a speaker or listener to move it (onto the grid with snapping on; hold Alt to place it freely).
-        The stage is drawn {STAGE_SLAB_M} m thick only so it shows up; heights are measured from the floor.
+        Heights are measured from the floor; the stage is drawn at its real height.
       </p>
     </div>
   )
@@ -544,10 +547,10 @@ function corners(x1: number, y1: number, x2: number, y2: number, heightM: number
   return [toScene({ x: x1, y: y1 }, heightM), toScene({ x: x2, y: y1 }, heightM), toScene({ x: x2, y: y2 }, heightM), toScene({ x: x1, y: y2 }, heightM)]
 }
 
-/** A flat ring on the floor round a selected speaker or listener. */
-function selectionRing(at: Point, size: number, color: THREE.Color): THREE.Mesh {
+/** A flat ring round a selected speaker or listener, on what it stands on (the floor or the stage top), in metres. */
+function selectionRing(at: Point, baseM: number, size: number, color: THREE.Color): THREE.Mesh {
   const ring = new THREE.Mesh(new THREE.RingGeometry(size * 0.9, size * 1.15, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color }))
-  ring.position.set(...toScene(at, 0.04))
+  ring.position.set(...toScene(at, baseM + 0.04))
   return ring
 }
 

@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { tiltProblem, DEFAULT_ROOM_LENGTH_M, DEFAULT_ROOM_WIDTH_M, initialPlanState, roomSizeProblem, type PlanState } from './room'
+import {
+  DEFAULT_ROOM_LENGTH_M,
+  DEFAULT_ROOM_WIDTH_M,
+  DEFAULT_SPEAKER_HEIGHT_M,
+  initialPlanState,
+  MAX_STAGE_HEIGHT_M,
+  roomSizeProblem,
+  speakerHeightProblem,
+  tiltProblem,
+  type PlanState,
+} from './room'
 import { DEFAULT_STAGE_DEPTH_M, DEFAULT_STAGE_WIDTH_M, defaultStage, isOnStage, placeStage, rectStage, STAGE_ID, stageBounds } from './stage'
 import { bearingDeg, rectCentre, rotatePoint, wrapDeg } from '../acoustics/geometry'
 import { planReducer, type PlanAction } from './roomReducer'
@@ -207,6 +217,44 @@ describe('room plan', () => {
     const wide = planReducer(testPlan, { type: 'setStage', stage: rectStage({ x1: 0, y1: 10, x2: testRoom.widthM, y2: 12 }) })
     expect(planReducer(wide, { type: 'rotateStage', byDeg: 10 })).toBe(wide)
     expect(planReducer(wide, { type: 'rotateStage', byDeg: Number.NaN })).toBe(wide)
+  })
+
+  it('raises and lowers the speakers on the stage with its height, and no others', () => {
+    const state = run(addMain, addMain, addDelay)
+    const raised = planReducer(state, { type: 'setStageHeight', heightM: 1.5 })
+    expect(raised.stageHeightM).toBe(1.5)
+    expect(raised.speakers[0].heightM).toBeCloseTo(state.speakers[0].heightM + 1.5, 9)
+    expect(raised.speakers[1].heightM).toBeCloseTo(state.speakers[1].heightM + 1.5, 9)
+    expect(raised.speakers[2].heightM).toBe(state.speakers[2].heightM)
+    const lowered = planReducer(raised, { type: 'setStageHeight', heightM: 0.5 })
+    expect(lowered.speakers[0].heightM).toBeCloseTo(state.speakers[0].heightM + 0.5, 9)
+    expect(planReducer(state, { type: 'setStageHeight', heightM: MAX_STAGE_HEIGHT_M + 1 })).toBe(state)
+    expect(planReducer(state, { type: 'setStageHeight', heightM: Number.NaN })).toBe(state)
+  })
+
+  it('keeps a speaker on the stage from going below the stage top', () => {
+    const state = run(addMain, { type: 'setStageHeight', heightM: 2 })
+    const id = state.speakers[0].id
+    expect(planReducer(state, { type: 'setHeight', id, heightM: 1.9 })).toBe(state)
+    expect(planReducer(state, { type: 'setHeight', id, heightM: 2 }).speakers[0].heightM).toBe(2)
+    expect(speakerHeightProblem(state, state.speakers[0], 1.9)).toMatch(/stage top/)
+  })
+
+  it('keeps a speaker the same height above what it stands on when it moves on or off the stage', () => {
+    let state = run(addMain, { type: 'setStageHeight', heightM: 1.5 })
+    const id = state.speakers[0].id
+    const onStage = state.speakers[0]
+    expect(onStage.heightM).toBeCloseTo(DEFAULT_SPEAKER_HEIGHT_M + 1.5, 9)
+    state = planReducer(state, { type: 'moveItem', id, position: { x: 2, y: 2 } })
+    expect(state.speakers[0].heightM).toBeCloseTo(DEFAULT_SPEAKER_HEIGHT_M, 9)
+    state = planReducer(state, { type: 'moveItem', id, position: onStage.position })
+    expect(state.speakers[0].heightM).toBeCloseTo(onStage.heightM, 9)
+    // The stage moved under a speaker on the floor lifts it onto the stage too.
+    state = planReducer(state, { type: 'moveItem', id, position: { x: 2, y: 2 } })
+    const b = stageBounds(state.stage)
+    state = planReducer(state, { type: 'placeStage', centre: { x: 2 + (b.x2 - b.x1) / 2, y: 2 + (b.y2 - b.y1) / 2 }, widthM: b.x2 - b.x1, depthM: b.y2 - b.y1 })
+    expect(isOnStage(state.stage, state.speakers[0].position)).toBe(true)
+    expect(state.speakers[0].heightM).toBeCloseTo(DEFAULT_SPEAKER_HEIGHT_M + 1.5, 9)
   })
 
   it('selects the stage like a speaker', () => {

@@ -5,6 +5,10 @@ import {
   type AudienceArea,
   DEFAULT_SPEAKER_HEIGHT_M,
   heightProblem,
+  MAX_HEIGHT_M,
+  speakerHeightProblem,
+  stageHeightProblem,
+  surfaceUnderM,
   MAX_POWER_W,
   offsetProblem,
   roomSizeProblem,
@@ -55,6 +59,8 @@ export type PlanAction =
   | { type: 'setTemperature'; temperatureC: number }
   | { type: 'setOffset'; offsetMs: number }
   | { type: 'setHeight'; id: string; heightM: number }
+  /** Raise or lower the stage top, in metres above the floor; speakers on the stage go up or down with it. */
+  | { type: 'setStageHeight'; heightM: number }
   | { type: 'loadPlan'; state: PlanState }
   | { type: 'setAudienceArea'; area: AudienceArea | null }
   | { type: 'setStage'; stage: Stage }
@@ -152,7 +158,33 @@ function updateItem<T extends PlacedSpeaker | Listener>(state: PlanState, id: st
   }
 }
 
+/**
+ * Every change to the plan. After the change, each speaker keeps its height
+ * above whatever it stands on: one moved onto the stage (or with the stage
+ * moved under it) goes up by the stage height, one moved off comes down,
+ * and raising the stage lifts the speakers on it. A loaded plan is taken
+ * as it is (the plan file reader checks it).
+ */
 export function planReducer(state: PlanState, action: PlanAction): PlanState {
+  const next = change(state, action)
+  return action.type === 'loadPlan' || next === state ? next : keepHeightsAboveSurface(state, next)
+}
+
+/** Speakers' heights after a change, so each stays the same height above the floor or stage top it stands on. New speakers start on the floor. */
+function keepHeightsAboveSurface(before: PlanState, after: PlanState): PlanState {
+  const was = new Map(before.speakers.map((s) => [s.id, surfaceUnderM(before, s.position)]))
+  let changed = false
+  const speakers = after.speakers.map((s) => {
+    const surfaceM = surfaceUnderM(after, s.position)
+    const heightM = Math.min(Math.max(s.heightM + surfaceM - (was.get(s.id) ?? 0), surfaceM), MAX_HEIGHT_M)
+    if (heightM === s.heightM) return s
+    changed = true
+    return { ...s, heightM }
+  })
+  return changed ? { ...after, speakers } : after
+}
+
+function change(state: PlanState, action: PlanAction): PlanState {
   switch (action.type) {
     case 'addSpeaker': {
       const { role } = action
@@ -287,9 +319,16 @@ export function planReducer(state: PlanState, action: PlanAction): PlanState {
       return stage ? withStage(state, stage) : state
     }
 
-    case 'setHeight':
-      if (heightProblem(action.heightM) !== null) return state
+    case 'setHeight': {
+      const speaker = state.speakers.find((s) => s.id === action.id)
+      const problem = speaker ? speakerHeightProblem(state, speaker, action.heightM) : heightProblem(action.heightM)
+      if (problem !== null) return state
       return updateItem(state, action.id, (item) => ({ ...item, heightM: action.heightM }))
+    }
+
+    case 'setStageHeight':
+      if (stageHeightProblem(action.heightM) !== null || action.heightM === state.stageHeightM) return state
+      return { ...state, stageHeightM: action.heightM }
 
     case 'setTemperature':
       if (temperatureProblem(action.temperatureC) !== null) return state

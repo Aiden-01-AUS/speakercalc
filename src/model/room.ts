@@ -2,7 +2,7 @@ import example from '../../data/speakers.example.json'
 import { DEFAULT_OFFSET_MS, DEFAULT_TEMPERATURE_C } from '../acoustics/acoustics'
 import { clampToRoom, type Point, type Rect, type RoomSize } from '../acoustics/geometry'
 import { parseSpeakerLibrary, type SpeakerModel } from './speakerLibrary'
-import { defaultStage, MIN_AREA_SIDE_M, type Stage } from './stage'
+import { defaultStage, isOnStage, MIN_AREA_SIDE_M, type Stage } from './stage'
 
 /** Stadium width when the app opens, in metres (the size of Accor Stadium). The code calls it the room. */
 export const DEFAULT_ROOM_WIDTH_M = 160
@@ -42,6 +42,12 @@ export const DEFAULT_EAR_HEIGHT_M = 1.2
 /** Height limits for speakers and listeners, in metres above the floor. */
 export const MIN_HEIGHT_M = 0
 export const MAX_HEIGHT_M = 20
+
+/** Height of the stage top above the floor in a new plan, in metres. 0 is a stage drawn on the floor. */
+export const DEFAULT_STAGE_HEIGHT_M = 0
+
+/** Highest the stage top can be above the floor, in metres. */
+export const MAX_STAGE_HEIGHT_M = 5
 
 /** A speaker placed in the room. Each one picks its own model and power. */
 export interface PlacedSpeaker {
@@ -134,6 +140,12 @@ export interface PlanState {
   offsetMs: number
   /** The stage, on the floor plan: any shape (see stage.ts). */
   stage: Stage
+  /**
+   * How high the stage top is above the floor, in metres. Speakers on the
+   * stage stand on it: their heights are still measured from the floor, but
+   * can't be below the stage top. The stage doesn't block or reflect sound.
+   */
+  stageHeightM: number
   /** Where the audience is, for the coverage score. Null until the user sets one. */
   audienceArea: AudienceArea | null
   /** Used to give each new speaker or listener a unique id. */
@@ -153,6 +165,7 @@ export const initialPlanState: PlanState = {
   temperatureC: DEFAULT_TEMPERATURE_C,
   offsetMs: DEFAULT_OFFSET_MS,
   stage: defaultStage({ widthM: DEFAULT_ROOM_WIDTH_M, lengthM: DEFAULT_ROOM_LENGTH_M }),
+  stageHeightM: DEFAULT_STAGE_HEIGHT_M,
   audienceArea: null,
   nextId: 1,
 }
@@ -196,4 +209,24 @@ export function heightProblem(heightM: number): string | null {
     return `Height must be between ${MIN_HEIGHT_M} and ${MAX_HEIGHT_M} m.`
   }
   return null
+}
+
+/** Why a stage height is not allowed, or null if it is fine. */
+export function stageHeightProblem(heightM: number): string | null {
+  if (!Number.isFinite(heightM) || heightM < 0 || heightM > MAX_STAGE_HEIGHT_M) {
+    return `The stage height must be between 0 and ${MAX_STAGE_HEIGHT_M} m.`
+  }
+  return null
+}
+
+/** What a speaker at this spot stands on, as a height above the floor in metres: the stage top on the stage, else the floor (0). */
+export function surfaceUnderM(state: Pick<PlanState, 'stage' | 'stageHeightM'>, point: Point): number {
+  return isOnStage(state.stage, point) ? state.stageHeightM : 0
+}
+
+/** Why a speaker can't be at this height above the floor, or null if it can: within the limits, and not below the stage top when on the stage. */
+export function speakerHeightProblem(state: Pick<PlanState, 'stage' | 'stageHeightM'>, speaker: PlacedSpeaker, heightM: number): string | null {
+  const surfaceM = surfaceUnderM(state, speaker.position)
+  if (heightM < surfaceM) return `On the stage, a speaker can't be below the stage top (${surfaceM.toFixed(2)} m above the floor).`
+  return heightProblem(heightM)
 }

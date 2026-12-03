@@ -85,6 +85,25 @@ describe('saving and loading a plan', () => {
     expect(parsePlan(JSON.stringify(tooManyCorners)).notes).toContain('The stage was missing or not valid, so it is back in the middle of the stadium.')
   })
 
+  it('keeps the stage height, and reads plans from before stage heights with the stage on the floor', () => {
+    const raised = planReducer(plan, { type: 'setStageHeight', heightM: 1.5 })
+    const { state, notes } = parsePlan(serializePlan(raised))
+    expect(notes).toEqual([])
+    expect(state!.stageHeightM).toBe(1.5)
+    expect(state!.speakers.map((s) => s.heightM)).toEqual(raised.speakers.map((s) => s.heightM))
+    const older = { ...JSON.parse(serializePlan(plan)), version: 4 }
+    delete older.stageHeightM
+    expect(parsePlan(JSON.stringify(older)).state!.stageHeightM).toBe(0)
+  })
+
+  it('stands a speaker that is below the stage top on the stage, and says so', () => {
+    const data = JSON.parse(serializePlan(planReducer(plan, { type: 'setStageHeight', heightM: 1.5 })))
+    data.speakers[0].heightM = 0.5
+    const { state, notes } = parsePlan(JSON.stringify(data))
+    expect(state!.speakers[0].heightM).toBe(1.5)
+    expect(notes[0]).toMatch(/below the stage top/)
+  })
+
   it('fills in a missing height (plans saved before heights existed)', () => {
     const data = saved()
     delete data.speakers[0].heightM

@@ -2,12 +2,15 @@ import { clampToRoom, wrapDeg, type Point, type Rect } from '../acoustics/geomet
 import {
   DEFAULT_EAR_HEIGHT_M,
   DEFAULT_SPEAKER_HEIGHT_M,
+  DEFAULT_STAGE_HEIGHT_M,
   fitRect,
   heightProblem,
   initialPlanState,
   MAX_POWER_W,
   offsetProblem,
   roomSizeProblem,
+  stageHeightProblem,
+  surfaceUnderM,
   temperatureProblem,
   tiltProblem,
   type Listener,
@@ -29,8 +32,9 @@ export const PLAN_FILE_APP = 'speaker-planner'
  * 3: speakers have an aim and a tilt. Older plans get 0° (along +y) and level.
  * 4: the stage is any shape, saved as its corners ({ points: [{ x, y }, …] }).
  *    Versions 2 and 3 saved a rectangle ({ x1, y1, x2, y2 }), read as 4 corners.
+ * 5: the stage has a height (stageHeightM). Earlier plans have a stage on the floor (0 m).
  */
-export const PLAN_FILE_VERSION = 4
+export const PLAN_FILE_VERSION = 5
 
 export interface PlanLoad {
   /** The loaded plan, or null if the file could not be used at all. */
@@ -43,9 +47,9 @@ export interface PlanLoad {
 
 /** The plan as JSON text. Selection is not saved: it is not part of the plan. */
 export function serializePlan(state: PlanState): string {
-  const { room, models, speakers, listeners, temperatureC, offsetMs, stage, audienceArea } = state
+  const { room, models, speakers, listeners, temperatureC, offsetMs, stage, stageHeightM, audienceArea } = state
   return JSON.stringify(
-    { app: PLAN_FILE_APP, version: PLAN_FILE_VERSION, room, models, speakers, listeners, temperatureC, offsetMs, stage, audienceArea },
+    { app: PLAN_FILE_APP, version: PLAN_FILE_VERSION, room, models, speakers, listeners, temperatureC, offsetMs, stage, stageHeightM, audienceArea },
     null,
     2,
   )
@@ -152,6 +156,17 @@ function readPlan(text: string): PlanLoad {
 
   const audienceArea = readArea(data.audienceArea, room, notes)
   const stage = readStage(data.version, data.stage, room, notes)
+  let stageHeightM = DEFAULT_STAGE_HEIGHT_M
+  if (data.version >= 5) {
+    if (isFiniteNumber(data.stageHeightM) && stageHeightProblem(data.stageHeightM) === null) stageHeightM = data.stageHeightM
+    else notes.push(`The stage height was missing or out of range, so the stage is ${DEFAULT_STAGE_HEIGHT_M} m high.`)
+  }
+  // A speaker on the stage can't be below its top: one that is stands on the stage instead.
+  const standing = speakers.map((s) => {
+    if (s.heightM >= surfaceUnderM({ stage, stageHeightM }, s.position)) return s
+    notes.push(`${s.name} was below the stage top, so it now stands on the stage, ${stageHeightM.toFixed(2)} m up.`)
+    return { ...s, heightM: stageHeightM }
+  })
 
   // New ids carry on after the highest number already used. A number too big to count on from exactly can't clash with new ids, so it is ignored.
   const nextId = [...usedIds].map((id) => Number(id.split('-').at(-1))).reduce((high, n) => (Number.isSafeInteger(n) && n > high ? n : high), 0) + 1
@@ -160,13 +175,14 @@ function readPlan(text: string): PlanLoad {
     state: {
       room,
       models: library.models,
-      speakers,
+      speakers: standing,
       listeners,
       selectedId: null,
       activeListenerId: listeners[0]?.id ?? null,
       temperatureC,
       offsetMs,
       stage,
+      stageHeightM,
       audienceArea,
       nextId,
     },

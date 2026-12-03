@@ -2,6 +2,7 @@ import { RotateCcw, RotateCw } from 'lucide-react'
 import type { Dispatch } from 'react'
 import { rectCentre, rectSize } from '../acoustics/geometry'
 import type { PlanAction } from '../model/roomReducer'
+import { MAX_STAGE_HEIGHT_M, stageHeightProblem } from '../model/room'
 import { STAGE_CLEARANCE_M, STAGE_SHAPES, stageBounds, type Stage } from '../model/stage'
 import { Card } from './Card'
 import { at } from './format'
@@ -9,6 +10,8 @@ import { NumberField } from './NumberField'
 
 interface Props {
   stage: Stage
+  /** How high the stage top is above the floor, in metres. */
+  stageHeightM: number
   dispatch: Dispatch<PlanAction>
 }
 
@@ -16,7 +19,7 @@ interface Props {
 const TURN_STEP_DEG = 15
 
 /** The selected stage: a starting shape, its size and where its centre is, in metres, and its corners. */
-export function StagePanel({ stage, dispatch }: Props) {
+export function StagePanel({ stage, stageHeightM, dispatch }: Props) {
   const bounds = stageBounds(stage)
   const { widthM, depthM } = rectSize(bounds)
   const centre = rectCentre(bounds)
@@ -47,6 +50,17 @@ export function StagePanel({ stage, dispatch }: Props) {
       <p className="hint">
         Width, depth and centre are of the rectangle round the stage: x {bounds.x1.toFixed(2)} to {bounds.x2.toFixed(2)} m, y {bounds.y1.toFixed(2)} to{' '}
         {bounds.y2.toFixed(2)} m. Changing them stretches or moves the whole shape.
+      </p>
+      <NumberField
+        label="Height of the stage top (m)"
+        value={stageHeightM}
+        step={0.1}
+        check={stageHeightProblem}
+        onCommit={(heightM) => dispatch({ type: 'setStageHeight', heightM })}
+      />
+      <p className="hint">
+        0 to {MAX_STAGE_HEIGHT_M} m above the floor. Speakers on the stage stand on it and go up or down with it; their heights are still measured
+        from the floor. The stage itself doesn't block or reflect sound.
       </p>
       <p className="field-label">Turn the stage round its middle</p>
       <div className="turn-row">

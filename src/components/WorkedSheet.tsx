@@ -30,11 +30,12 @@ const ASSUMPTIONS = [
   'Open air (free field): the stands, ground and any roof do not reflect sound, and there is no reverb or echo. Real venues are usually a little louder than this predicts, from reflections.',
   'The stadium is treated as a rectangle, the size typed in.',
   'The stage has straight edges between its corners (listed at the top). A round stage is drawn with 24 corners, within about 1% of a true circle.',
+  'The stage top has a height (given at the top). Speakers on the stage stand on it, but every height is measured from the floor. The stage itself does not block, absorb or reflect sound.',
   'Coverage angles: each speaker loses −6 × [(θh ÷ (H/2))² + (θv ÷ (V/2))²] dB off axis, never more than 20 dB. That is exactly 6 dB down at the edge of its coverage angle (the spec-sheet definition); the curve in between and the 20 dB limit are our modelling choices. Aim 0° points along +y and 90° along +x; tilt is up (+) or down (−) from level.',
   'Distances are 3D: across the floor plan and up from speaker to ear height. The loudness map is worked out at a seated ear height of 1.2 m.',
   'Distances under 1 m are treated as 1 m. A speaker at 0 W makes no sound.',
   'Levels from several speakers add as powers (the sounds arrive at slightly different times), not as perfectly in-step waves.',
-  'Each delay is lined up with the main speaker nearest that listener. One precedence offset is used for the whole stadium.',
+  'Each delay is lined up with the main speaker nearest that listener, out of the mains that are on (above 0 W). One precedence offset is used for the whole stadium.',
   'Spots on the stage or within 3 m of its edge are not seats: coverage and best delays leave them out.',
   'Coverage is scored at the centre of each grid square in the audience area that is a seat, at a seated ear height of 1.2 m. Even means a spread of 6 dB or less, Fair up to 10 dB, Uneven more than 10 dB.',
   `Best delay: for each delay speaker, the seats it covers are the grid spots (in the audience area, or the whole stadium if none is marked) where it is the loudest single speaker, at a seated ear height of 1.2 m. It is set for the covered seat that needs the most delay, so it is never heard before the main at any seat it covers. Arriving more than ${ECHO_LIMIT_MS} ms after the main is flagged as an echo risk.`,
@@ -56,7 +57,8 @@ function Sheet({ state, map = null, coverage = null, best = null }: Props) {
         <h1>Speaker plan: worked sheet</h1>
         <p>
           Printed {today}. Stadium {m(state.room.widthM)} wide × {m(state.room.lengthM)} long. Stage corners (x, y in m):{' '}
-          {state.stage.points.map((p) => `(${p.x.toFixed(2)}, ${p.y.toFixed(2)})`).join(', ')}. Air temperature{' '}
+          {state.stage.points.map((p) => `(${p.x.toFixed(2)}, ${p.y.toFixed(2)})`).join(', ')}; stage top {m(state.stageHeightM)} above the floor. Air
+          temperature{' '}
           {state.temperatureC.toFixed(1)} °C. Precedence offset {ms(state.offsetMs)}.
         </p>
       </header>

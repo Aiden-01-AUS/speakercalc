@@ -1,6 +1,6 @@
 import { useId, useState, type Dispatch } from 'react'
 import { TriangleAlert, Trash2 } from 'lucide-react'
-import { heightProblem, modelOf, tiltProblem, type PlacedSpeaker, type SpeakerRole } from '../model/room'
+import { heightProblem, modelOf, speakerHeightProblem, surfaceUnderM, tiltProblem, type PlacedSpeaker, type PlanState, type SpeakerRole } from '../model/room'
 import type { PlanAction } from '../model/roomReducer'
 import { modelLabel, type SpeakerModel } from '../model/speakerLibrary'
 import { warningsFor } from '../model/warnings'
@@ -10,11 +10,13 @@ import { NumberField } from './NumberField'
 interface Props {
   speaker: PlacedSpeaker
   models: SpeakerModel[]
+  /** The stage and its height, to check a speaker on it isn't put below its top. */
+  stageOf: Pick<PlanState, 'stage' | 'stageHeightM'>
   dispatch: Dispatch<PlanAction>
 }
 
 /** Details of the selected speaker: name, role, model, power, position, and Remove. */
-export function SpeakerPanel({ speaker, models, dispatch }: Props) {
+export function SpeakerPanel({ speaker, models, stageOf, dispatch }: Props) {
   const { id, position } = speaker
   const model = modelOf(models, speaker)
   const warnings = warningsFor(models, speaker)
@@ -42,7 +44,20 @@ export function SpeakerPanel({ speaker, models, dispatch }: Props) {
           </div>
         </div>
       )}
-      <PositionFields id={id} x={position.x} y={position.y} heightM={speaker.heightM} heightLabel="Height (m)" dispatch={dispatch} />
+      <PositionFields
+        id={id}
+        x={position.x}
+        y={position.y}
+        heightM={speaker.heightM}
+        heightLabel="Height above the floor (m)"
+        heightCheck={(h) => speakerHeightProblem(stageOf, speaker, h)}
+        dispatch={dispatch}
+      />
+      {surfaceUnderM(stageOf, position) > 0 && (
+        <p className="hint">
+          On the stage: {(speaker.heightM - surfaceUnderM(stageOf, position)).toFixed(2)} m above the stage top.
+        </p>
+      )}
       <AimFields speaker={speaker} coverage={model ? `${model.coverageHorizontalDeg}° × ${model.coverageVerticalDeg}°` : null} dispatch={dispatch} />
       <button type="button" className="danger" onClick={() => dispatch({ type: 'removeItem', id })}>
         <Trash2 size={16} aria-hidden="true" /> Remove speaker
@@ -57,20 +72,22 @@ interface PositionProps {
   x: number
   y: number
   heightM: number
-  /** "Height (m)" for a speaker, "Ear height (m)" for a listener. */
+  /** "Height above the floor (m)" for a speaker, "Ear height (m)" for a listener. */
   heightLabel: string
+  /** Why a typed height isn't allowed, or null; the plain 0 to 20 m limits if not given. */
+  heightCheck?: (heightM: number) => string | null
   dispatch: Dispatch<PlanAction>
 }
 
 /** Exact position boxes for a speaker or listener, in metres: across, along, and height. */
-export function PositionFields({ id, x, y, heightM, heightLabel, dispatch }: PositionProps) {
+export function PositionFields({ id, x, y, heightM, heightLabel, heightCheck = heightProblem, dispatch }: PositionProps) {
   return (
     <>
       <div className="pair">
         <NumberField label="Across, x (m)" value={x} onCommit={(nx) => dispatch({ type: 'moveItem', id, position: { x: nx, y } })} />
         <NumberField label="Along, y (m)" value={y} onCommit={(ny) => dispatch({ type: 'moveItem', id, position: { x, y: ny } })} />
       </div>
-      <NumberField label={heightLabel} value={heightM} check={heightProblem} onCommit={(h) => dispatch({ type: 'setHeight', id, heightM: h })} />
+      <NumberField label={heightLabel} value={heightM} check={heightCheck} onCommit={(h) => dispatch({ type: 'setHeight', id, heightM: h })} />
     </>
   )
 }

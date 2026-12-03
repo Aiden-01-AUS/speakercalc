@@ -79,6 +79,14 @@ check it with a calculator.
   stays put. Plans saved before this (plan file version 1) keep a stage
   along the front wall, full width and 3 m deep; versions 2 and 3 saved a
   rectangle, read as 4 corners.
+- **Stage height (agreed):** the stage top is 0 to 5 m above the floor,
+  0 m by default. Every height is still measured from the floor, so no
+  formula changes. Speakers stand on what is under them: a speaker on the
+  stage can't be below its top; one moved onto or off the stage (or with
+  the stage moved under it) keeps its height above what it stands on, and
+  raising or lowering the stage takes the speakers on it with it. A new
+  speaker on the stage starts 2.5 m above its top. The stage doesn't
+  block, absorb or reflect sound. Plans before version 5 have a 0 m stage.
 - Height (z) is metres above the floor.
 - Calculate at full precision and round only for display. Show metres to
   2 decimal places, dB and ms to 1 decimal place and watts as whole numbers.

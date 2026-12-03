@@ -143,9 +143,9 @@ function App() {
         <main className="layout">
           <aside className="side">
             {state.selectedId === STAGE_ID ? (
-              <StagePanel stage={stage} dispatch={dispatch} />
+              <StagePanel stage={stage} stageHeightM={state.stageHeightM} dispatch={dispatch} />
             ) : selectedSpeaker ? (
-              <SpeakerPanel key={selectedSpeaker.id} speaker={selectedSpeaker} models={models} dispatch={dispatch} />
+              <SpeakerPanel key={selectedSpeaker.id} speaker={selectedSpeaker} models={models} stageOf={state} dispatch={dispatch} />
             ) : selectedListener ? (
               <ListenerPanel key={selectedListener.id} listener={selectedListener} dispatch={dispatch} />
             ) : (
@@ -188,7 +188,7 @@ function App() {
             >
               <button type="button" className="stage-summary" onClick={() => dispatch({ type: 'select', id: STAGE_ID })}>
                 Stage: {stageSize.widthM.toFixed(2)} × {stageSize.depthM.toFixed(2)} m, centre ({stageCentre.x.toFixed(2)}, {stageCentre.y.toFixed(2)}{' '}
-                m). Change…
+                m){state.stageHeightM > 0 ? `, ${state.stageHeightM.toFixed(2)} m high` : ''}. Change…
               </button>
               <ViewSwitch view={view} setView={setView} />
               <label className="map-toggle">
