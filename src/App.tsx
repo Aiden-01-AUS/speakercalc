@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useReducer, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useReducer, useState } from 'react'
 import { Plus, Printer, Ruler, Speaker, User, X } from 'lucide-react'
 import { rectCentre, rectSize, type Point } from './acoustics/geometry'
 import { loadSavedPlan, savePlanLocally } from './model/autosave'
@@ -29,7 +29,11 @@ import { SoundControls } from './components/SoundControls'
 import { SpeakerLibraryPanel } from './components/SpeakerLibraryPanel'
 import { SpeakerPanel } from './components/SpeakerPanel'
 import { StagePanel } from './components/StagePanel'
+import { ViewSwitch, loadStadiumView, saveStadiumView } from './components/ViewSwitch'
 import { WorkedSheet } from './components/WorkedSheet'
+
+// The 3D view (and three.js) only loads when it is first switched on.
+const StadiumScene = lazy(() => import('./components/three/StadiumScene'))
 
 interface Notice {
   message: string
@@ -53,6 +57,9 @@ function App() {
   // Snap dragged things to the grid: on, every 1 m, when the app opens. A screen setting, not saved in the plan.
   const [snapOn, setSnapOn] = useState(true)
   const [snapStepM, setSnapStepM] = useState(DEFAULT_SNAP_STEP_M)
+  // Flat plan or 3D, remembered in this browser.
+  const [view, setView] = useState(loadStadiumView)
+  useEffect(() => saveStadiumView(view), [view])
 
   // Autosave every change.
   useEffect(() => savePlanLocally(state), [state])
@@ -172,6 +179,7 @@ function App() {
                 Stage: {stageSize.widthM.toFixed(2)} × {stageSize.depthM.toFixed(2)} m, centre ({stageCentre.x.toFixed(2)}, {stageCentre.y.toFixed(2)}{' '}
                 m). Change…
               </button>
+              <ViewSwitch view={view} setView={setView} />
               <label className="map-toggle">
                 <input type="checkbox" checked={showMap} onChange={(e) => setShowMap(e.target.checked)} /> Show loudness map
               </label>
@@ -184,7 +192,13 @@ function App() {
                 repeat={repeatPulses}
                 setRepeat={setRepeatPulses}
               />
-              <RoomView state={state} dispatch={dispatch} map={map} coverage={coverage} best={best} rings={rings} snapStepM={snapOn ? snapStepM : null} onPointerAt={setPointer} />
+              {view === '3d' ? (
+                <Suspense fallback={<p className="hint">Loading the 3D view…</p>}>
+                  <StadiumScene state={state} dispatch={dispatch} map={map} coverage={coverage} rings={rings} onPointerAt={setPointer} />
+                </Suspense>
+              ) : (
+                <RoomView state={state} dispatch={dispatch} map={map} coverage={coverage} best={best} rings={rings} snapStepM={snapOn ? snapStepM : null} onPointerAt={setPointer} />
+              )}
               {map && (
                 <MapLegend
                   map={map}

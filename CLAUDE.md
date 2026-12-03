@@ -22,7 +22,10 @@ check it with a calculator.
 
 - React and TypeScript, built with Vite. Tests use Vitest.
 - No backend and no database. Everything runs in the browser.
-- The room is drawn with SVG.
+- The room is drawn with SVG (the flat plan, also on the printed sheet).
+  The 3D view uses three.js, loaded only when it is switched on; its code
+  lives in `src/components/three/`. Like every screen component it does
+  no acoustics maths.
 - The PDF comes from the browser's print dialog and a print stylesheet.
 - Icons come from `lucide-react`. Do not add another icon library, and
   do not use emoji as icons.

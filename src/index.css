@@ -1475,6 +1475,127 @@ details.listen-for ul {
   gap: 0.3rem;
 }
 
+/* Plan or 3D switch on the Stadium card */
+.view-switch {
+  display: inline-flex;
+  margin: 0.5rem 0.75rem 0.5rem 0;
+  vertical-align: middle;
+}
+
+.view-switch button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.view-switch button:first-child {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.view-switch button:last-child {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+  margin-left: -1px;
+}
+
+.view-switch button[aria-pressed='true'] {
+  background: var(--focus);
+  border-color: var(--focus);
+  color: #ffffff;
+}
+
+/* The 3D view */
+.scene-host {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--floor);
+  touch-action: none;
+}
+
+.scene-canvas {
+  display: block;
+  width: 100%;
+  cursor: grab;
+}
+
+.scene-canvas:active {
+  cursor: grabbing;
+}
+
+.scene-labels {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.scene-tag {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+}
+
+.scene-label {
+  position: absolute;
+  bottom: 0.2rem;
+  left: 0;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  white-space: nowrap;
+  font-size: 0.75rem;
+  line-height: 1.2;
+  color: var(--text);
+  text-shadow: 0 0 3px var(--floor), 0 0 3px var(--floor);
+}
+
+.scene-label.start {
+  transform: none;
+  align-items: flex-start;
+}
+
+.scene-label.faint {
+  color: var(--muted);
+}
+
+.scene-label.strong {
+  font-weight: 600;
+}
+
+.scene-label.selected {
+  color: var(--focus);
+}
+
+.scene-label small {
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.scene-label small.is-problem {
+  color: var(--problem);
+  font-weight: 600;
+}
+
+.scene-buttons {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  display: flex;
+  gap: 0.4rem;
+}
+
+.scene-buttons button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  background: var(--card);
+}
+
 /* Shown instead of a blank page if the app stops */
 .crash-screen {
   max-width: 36rem;

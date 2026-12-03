@@ -37,7 +37,7 @@ const NUDGE_M = 0.1
 const GRID_STEPS_M = [1, 2, 5, 10, 20, 50]
 
 /** The finest grid that draws no more than about 25 lines along the long side. */
-function gridStepM(longestSideM: number): number {
+export function gridStepM(longestSideM: number): number {
   return GRID_STEPS_M.find((step) => longestSideM / step <= 25) ?? 50
 }
 
