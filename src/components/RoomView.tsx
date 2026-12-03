@@ -1,4 +1,4 @@
-import { memo, useRef, type Dispatch, type KeyboardEvent, type PointerEvent } from 'react'
+import { memo, useId, useRef, type Dispatch, type KeyboardEvent, type PointerEvent } from 'react'
 import { RotateCw } from 'lucide-react'
 import { bearingDeg, rectCentre, rectSize, wrapDeg, type Point } from '../acoustics/geometry'
 import type { BestDelays } from '../model/bestDelay'
@@ -78,6 +78,8 @@ export function RoomView({ state, dispatch, map = null, coverage = null, best = 
   const { widthM, lengthM } = state.room
   const svgRef = useRef<SVGSVGElement>(null)
   const drag = useRef<Drag | null>(null)
+  // Each drawing (the screen's and the printed sheet's) needs its own clip id, or one would clip by the other's.
+  const clipId = useId()
 
   // Sizes that scale with the room, so labels stay readable in any room.
   const unit = Math.max(widthM, lengthM) / 40
@@ -256,7 +258,7 @@ export function RoomView({ state, dispatch, map = null, coverage = null, best = 
       onPointerDown={() => dispatch({ type: 'select', id: null })}
     >
       <defs>
-        <clipPath id="room-clip">
+        <clipPath id={clipId}>
           <rect x={0} y={0} width={widthM} height={lengthM} />
         </clipPath>
       </defs>
@@ -319,7 +321,7 @@ export function RoomView({ state, dispatch, map = null, coverage = null, best = 
       {/* Where seats start: a band 3 m wide all round the stage (shown with the audience area).
           The stage outline drawn with a pen 6 m wide reaches exactly 3 m out, rounded at the corners. */}
       {state.audienceArea && (
-        <path className="stage-clearance" aria-hidden="true" d={stagePath} strokeWidth={2 * STAGE_CLEARANCE_M} clipPath="url(#room-clip)" />
+        <path className="stage-clearance" aria-hidden="true" d={stagePath} strokeWidth={2 * STAGE_CLEARANCE_M} clipPath={`url(#${clipId})`} />
       )}
 
       {/* Audience area: dashed outline */}
@@ -417,7 +419,7 @@ export function RoomView({ state, dispatch, map = null, coverage = null, best = 
         <path
           className="coverage-wedge"
           aria-hidden="true"
-          clipPath="url(#room-clip)"
+          clipPath={`url(#${clipId})`}
           d={wedgePath(
             { x: selectedSpeaker.position.x, y: svgY(selectedSpeaker.position.y) },
             selectedSpeaker.aimDeg,
@@ -429,7 +431,7 @@ export function RoomView({ state, dispatch, map = null, coverage = null, best = 
 
       {/* Sound travelling out: where each speaker's sound has reached ear height */}
       {rings && (
-        <g className="sound-rings" aria-hidden="true" clipPath="url(#room-clip)">
+        <g className="sound-rings" aria-hidden="true" clipPath={`url(#${clipId})`}>
           {rings.map((ring) =>
             ring.radiusM === null ? null : (
               <circle
