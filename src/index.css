@@ -657,6 +657,11 @@ ol.working li span {
     --grid: #dddddd;
     --walls: #000000;
     --stage: #eeeeee;
+    /* The light-mode reds and blue, so warnings stay readable on paper from a computer in dark mode. */
+    --accent: #c62828;
+    --accent-text: #ffffff;
+    --focus: #1565c0;
+    --problem: #b71c1c;
   }
 
   body {
