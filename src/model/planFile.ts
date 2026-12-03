@@ -15,7 +15,7 @@ import {
   type PlanState,
 } from './room'
 import { parseSpeakerLibrary } from './speakerLibrary'
-import { defaultStage, fitStage, frontWallStage, rectStage, type Stage } from './stage'
+import { defaultStage, fitStage, frontWallStage, MAX_STAGE_CORNERS, rectStage, STAGE_ID, type Stage } from './stage'
 
 /**
  * Saving and loading a whole plan as JSON: for the browser's own storage
@@ -52,6 +52,15 @@ export function serializePlan(state: PlanState): string {
 }
 
 export function parsePlan(text: string): PlanLoad {
+  // Whatever is in the file, the answer is a plan or a reason, never a crash.
+  try {
+    return readPlan(text)
+  } catch {
+    return { state: null, notes: [], problem: 'This plan file could not be read: it may be damaged or far too large.' }
+  }
+}
+
+function readPlan(text: string): PlanLoad {
   const fail = (problem: string): PlanLoad => ({ state: null, notes: [], problem })
 
   let data: unknown
@@ -144,9 +153,8 @@ export function parsePlan(text: string): PlanLoad {
   const audienceArea = readArea(data.audienceArea, room, notes)
   const stage = readStage(data.version, data.stage, room, notes)
 
-  // New ids carry on after the highest number already used.
-  const highest = [...usedIds].map((id) => Number(id.split('-').at(-1))).filter(Number.isFinite)
-  const nextId = Math.max(0, ...highest) + 1
+  // New ids carry on after the highest number already used. A number too big to count on from exactly can't clash with new ids, so it is ignored.
+  const nextId = [...usedIds].map((id) => Number(id.split('-').at(-1))).reduce((high, n) => (Number.isSafeInteger(n) && n > high ? n : high), 0) + 1
 
   return {
     state: {
@@ -172,6 +180,7 @@ function basicProblem(raw: unknown, usedIds: Set<string>): string | null {
   if (!isObject(raw)) return 'it is not a valid entry'
   if (typeof raw.id !== 'string' || raw.id === '') return 'its id is missing'
   if (usedIds.has(raw.id)) return `its id "${raw.id}" is used twice`
+  if (raw.id === STAGE_ID) return `its id "${STAGE_ID}" is kept for the stage`
   if (typeof raw.name !== 'string' || raw.name.trim() === '') return 'its name is missing'
   const p = raw.position
   if (!isObject(p) || !isFiniteNumber(p.x) || !isFiniteNumber(p.y)) return 'its position is missing'
@@ -211,7 +220,7 @@ function readArea(value: unknown, room: PlanState['room'], notes: string[]): Pla
 
 /** The stage's corners from a version 4 file, kept inside the room. Null if missing, broken, too thin or crossing itself. */
 function readCorners(value: unknown, room: PlanState['room']): Stage | null {
-  if (!isObject(value) || !Array.isArray(value.points)) return null
+  if (!isObject(value) || !Array.isArray(value.points) || value.points.length > MAX_STAGE_CORNERS) return null
   const points = value.points.filter((p): p is Point => isObject(p) && isFiniteNumber(p.x) && isFiniteNumber(p.y))
   if (points.length !== value.points.length) return null
   return fitStage({ points: points.map((p) => ({ x: p.x, y: p.y })) }, room)

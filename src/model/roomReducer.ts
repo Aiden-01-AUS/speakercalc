@@ -23,6 +23,7 @@ import {
   fitStage,
   followStage,
   isOnStage,
+  MAX_STAGE_CORNERS,
   moveCorner,
   placeStage,
   removeCorner,
@@ -265,7 +266,7 @@ export function planReducer(state: PlanState, action: PlanAction): PlanState {
     }
 
     case 'addStageCorner':
-      if (action.edgeIndex < 0 || action.edgeIndex >= state.stage.points.length) return state
+      if (action.edgeIndex < 0 || action.edgeIndex >= state.stage.points.length || state.stage.points.length >= MAX_STAGE_CORNERS) return state
       return withStage(state, addCorner(state.stage, action.edgeIndex))
 
     case 'rotateStage': {

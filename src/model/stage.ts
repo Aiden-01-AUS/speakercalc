@@ -30,6 +30,13 @@ export const STAGE_CLEARANCE_M = 3
 /** How far off the stage edge a speaker can be and still count as on it, in metres (rounding room). */
 export const ON_STAGE_TOLERANCE_M = 0.01
 
+/**
+ * Most corners a stage can have. Far more than any real stage needs; it
+ * stops a damaged plan file freezing the page while every pair of edges is
+ * checked for crossing.
+ */
+export const MAX_STAGE_CORNERS = 500
+
 /** Corners on a round stage. 24 straight edges are within about 1% of a true circle. */
 export const ROUND_STAGE_CORNERS = 24
 
@@ -45,9 +52,10 @@ export const STAGE_SHAPES: { shape: StageShape; label: string }[] = [
 
 /** The smallest rectangle round the stage, in metres. */
 export function stageBounds(stage: Stage): Rect {
-  const xs = stage.points.map((p) => p.x)
-  const ys = stage.points.map((p) => p.y)
-  return { x1: Math.min(...xs), y1: Math.min(...ys), x2: Math.max(...xs), y2: Math.max(...ys) }
+  return stage.points.reduce(
+    (r, p) => ({ x1: Math.min(r.x1, p.x), y1: Math.min(r.y1, p.y), x2: Math.max(r.x2, p.x), y2: Math.max(r.y2, p.y) }),
+    { x1: Infinity, y1: Infinity, x2: -Infinity, y2: -Infinity },
+  )
 }
 
 /**
@@ -205,6 +213,7 @@ function edgesCross([a, b]: [Point, Point], [c, d]: [Point, Point]): boolean {
 export function stageProblem(stage: Stage): string | null {
   const n = stage.points.length
   if (n < 3) return 'The stage needs at least 3 corners.'
+  if (n > MAX_STAGE_CORNERS) return `The stage can have at most ${MAX_STAGE_CORNERS} corners.`
   if (stage.points.some((p) => !Number.isFinite(p.x) || !Number.isFinite(p.y))) return 'A stage corner is not a number.'
   const { widthM, depthM } = rectSize(stageBounds(stage))
   if (widthM < MIN_AREA_SIDE_M || depthM < MIN_AREA_SIDE_M) return `The stage must be at least ${MIN_AREA_SIDE_M} m across and along.`
@@ -262,6 +271,7 @@ export function rotateStage(stage: Stage, byDeg: number, room: RoomSize, about: 
 
 /** The stage with a new corner halfway along an edge (edge i runs from corner i to the next). The shape doesn't change. */
 export function addCorner(stage: Stage, edgeIndex: number): Stage {
+  if (stage.points.length >= MAX_STAGE_CORNERS) return stage
   const [a, b] = edges(stage)[edgeIndex]
   const points = [...stage.points]
   points.splice(edgeIndex + 1, 0, pointAlong([a, b], 0.5))

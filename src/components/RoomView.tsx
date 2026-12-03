@@ -9,7 +9,7 @@ import { modelOf, type Listener, type PlacedSpeaker, type PlanState } from '../m
 import type { PlanAction } from '../model/roomReducer'
 import { snapStageCentre, snapToGrid } from '../model/snap'
 import type { SoundRing } from '../model/soundRings'
-import { rotateStage, STAGE_CLEARANCE_M, STAGE_ID, stageBounds, stageLabelPoint, type Stage } from '../model/stage'
+import { MAX_STAGE_CORNERS, rotateStage, STAGE_CLEARANCE_M, STAGE_ID, stageBounds, stageLabelPoint, type Stage } from '../model/stage'
 import { warningsFor } from '../model/warnings'
 import { m } from './format'
 
@@ -509,30 +509,31 @@ export function RoomView({ state, dispatch, map = null, coverage = null, best = 
           a square on each corner, and a + halfway along each edge to add a corner there. */}
       {state.selectedId === STAGE_ID && (
         <g className="stage-handles">
-          {state.stage.points.map((p, i) => {
-            const next = state.stage.points[(i + 1) % state.stage.points.length]
-            const mid = { x: (p.x + next.x) / 2, y: (p.y + next.y) / 2 }
-            const r = marker * 0.32
-            return (
-              <g
-                key={`add-${i}`}
-                className="stage-add"
-                tabIndex={0}
-                role="button"
-                aria-label={`Add a stage corner between corners ${i + 1} and ${((i + 1) % state.stage.points.length) + 1}`}
-                onPointerDown={(e) => startAddCorner(e, i)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault()
-                    dispatch({ type: 'addStageCorner', edgeIndex: i })
-                  }
-                }}
-              >
-                <circle cx={mid.x} cy={svgY(mid.y)} r={r} />
-                <path d={`M ${mid.x - r * 0.55} ${svgY(mid.y)} H ${mid.x + r * 0.55} M ${mid.x} ${svgY(mid.y) - r * 0.55} V ${svgY(mid.y) + r * 0.55}`} />
-              </g>
-            )
-          })}
+          {state.stage.points.length < MAX_STAGE_CORNERS &&
+            state.stage.points.map((p, i) => {
+              const next = state.stage.points[(i + 1) % state.stage.points.length]
+              const mid = { x: (p.x + next.x) / 2, y: (p.y + next.y) / 2 }
+              const r = marker * 0.32
+              return (
+                <g
+                  key={`add-${i}`}
+                  className="stage-add"
+                  tabIndex={0}
+                  role="button"
+                  aria-label={`Add a stage corner between corners ${i + 1} and ${((i + 1) % state.stage.points.length) + 1}`}
+                  onPointerDown={(e) => startAddCorner(e, i)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault()
+                      dispatch({ type: 'addStageCorner', edgeIndex: i })
+                    }
+                  }}
+                >
+                  <circle cx={mid.x} cy={svgY(mid.y)} r={r} />
+                  <path d={`M ${mid.x - r * 0.55} ${svgY(mid.y)} H ${mid.x + r * 0.55} M ${mid.x} ${svgY(mid.y) - r * 0.55} V ${svgY(mid.y) + r * 0.55}`} />
+                </g>
+              )
+            })}
           <g
             className="stage-turn"
             tabIndex={0}

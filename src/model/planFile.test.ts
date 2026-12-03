@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { initialPlanState, type PlanState } from './room'
-import { defaultStage, frontWallStage, rectStage, shapePoints } from './stage'
+import { defaultStage, frontWallStage, MAX_STAGE_CORNERS, rectStage, shapePoints, STAGE_ID } from './stage'
 import { planReducer, type PlanAction } from './roomReducer'
 import { parsePlan, serializePlan } from './planFile'
 
@@ -55,6 +55,34 @@ describe('saving and loading a plan', () => {
     const { state, notes } = parsePlan(JSON.stringify(data))
     expect(notes).toEqual([])
     expect(state!.speakers[0].modelId).toBe(plan.speakers[0].modelId)
+  })
+
+  it('skips a speaker or listener using the id kept for the stage', () => {
+    const data = saved()
+    data.listeners[0].id = STAGE_ID
+    const { state, notes } = parsePlan(JSON.stringify(data))
+    expect(state!.listeners).toHaveLength(0)
+    expect(notes[0]).toMatch(/kept for the stage/)
+  })
+
+  it('still gives new things their own ids after loading an id with a huge number', () => {
+    const data = saved()
+    data.listeners[0].id = `listener-${'9'.repeat(20)}`
+    const { state } = parsePlan(JSON.stringify(data))
+    const addMain: PlanAction = { type: 'addSpeaker', role: 'main' }
+    const next = [addMain, addMain].reduce(planReducer, state!)
+    const ids = [...next.speakers, ...next.listeners].map((i) => i.id)
+    expect(new Set(ids).size).toBe(ids.length)
+  })
+
+  it('refuses a damaged file with an enormous list, with a message rather than a crash', () => {
+    const data = saved()
+    data.listeners = Array.from({ length: 200_000 }, (_, i) => ({ ...data.listeners[0], id: `listener-${i + 10}` }))
+    const result = parsePlan(JSON.stringify(data))
+    expect(result.state === null ? result.problem : 'loaded').toBeTruthy()
+    const tooManyCorners = saved()
+    tooManyCorners.stage = { points: Array.from({ length: MAX_STAGE_CORNERS + 1 }, (_, i) => ({ x: i % 20, y: i % 7 })) }
+    expect(parsePlan(JSON.stringify(tooManyCorners)).notes).toContain('The stage was missing or not valid, so it is back in the middle of the stadium.')
   })
 
   it('fills in a missing height (plans saved before heights existed)', () => {
